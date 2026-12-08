@@ -1,13 +1,20 @@
-import { sendJson, type ApiRequest, type ApiResponse } from './_gemini';
+import type { IncomingMessage, ServerResponse } from 'http';
 
-export default function handler(req: ApiRequest, res: ApiResponse): void {
+export default function handler(req: IncomingMessage, res: ServerResponse): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method === 'GET') {
-    sendJson(res, 200, { exists: false, data: null });
+    res.statusCode = 200;
+    res.end(JSON.stringify({ exists: false, data: null }));
     return;
   }
   if (req.method === 'PUT' || req.method === 'POST') {
-    sendJson(res, 200, { ok: true, localOnly: true, updatedAt: new Date().toISOString() });
+    res.statusCode = 200;
+    res.end(JSON.stringify({ ok: true, localOnly: true, updatedAt: new Date().toISOString() }));
     return;
   }
-  sendJson(res, 405, { error: 'Method tidak diizinkan.' });
+
+  res.statusCode = 405;
+  res.end(JSON.stringify({ error: 'Method tidak diizinkan.' }));
 }

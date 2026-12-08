@@ -86,7 +86,14 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
         );
       }
       if (!res.ok) {
-        throw new Error(`Server mengembalikan status ${res.status}. Pastikan server berjalan dan kunci API Gemini aktif.`);
+        const snippet = rawText
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 140);
+        throw new Error(
+          `Server mengembalikan status ${res.status}${snippet ? ` (${snippet})` : ''}. Pastikan GEMINI_API_KEY aktif di Environment Variables dan sudah Redeploy.`,
+        );
       }
       throw new Error('Respons server AI tidak valid.');
     }
