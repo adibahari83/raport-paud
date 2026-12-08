@@ -301,9 +301,9 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
       <section className="space-y-3 border-t border-slate-200 pt-4">
         <label className="flex items-center justify-between gap-3 cursor-pointer">
           <div>
-            <div className="text-sm font-medium text-slate-900">Ornamen Ilustrasi Halaman</div>
+            <div className="text-sm font-medium text-slate-900">Bingkai & Ornamen Halaman</div>
             <div className="text-xs text-slate-500">
-              Tampilkan motif warna di sudut halaman pada pratinjau & ekspor PDF
+              Nonaktif secara bawaan agar bersih dan siap ditambah background sendiri di Word
             </div>
           </div>
           <input

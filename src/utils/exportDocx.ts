@@ -32,9 +32,6 @@ const FONT_SANS = 'Calibri';
 // 1 mm = 56.6929133858 twips
 const mmToTwips = (mm: number) => Math.round(mm * 56.6929133858);
 
-// Standard 96dpi pixel to twips: 1 px = 15 twips -> px * 0.75 pt
-const mmToPx = (mm: number) => Math.round((mm * 96) / 25.4);
-
 interface LoadedImage {
   bytes: Uint8Array;
   type: 'jpg' | 'png';
@@ -58,7 +55,6 @@ function loadImageFromDataUrl(
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
-        // Render at 2x for crisp Word printing inside exact target aspect box
         const scale = 2;
         canvas.width = Math.round(targetBoxW * scale);
         canvas.height = Math.round(targetBoxH * scale);
@@ -86,7 +82,6 @@ function loadImageFromDataUrl(
             drawX = (canvas.width - drawW) / 2;
           }
         } else {
-          // Cover crop centered
           if (srcRatio > dstRatio) {
             drawW = canvas.height * srcRatio;
             drawX = (canvas.width - drawW) / 2;
@@ -129,19 +124,16 @@ function renderDefaultEmblemDataUrl(): string {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, 240, 240);
 
-  // Outer green circle
   ctx.beginPath();
   ctx.arc(120, 120, 112, 0, Math.PI * 2);
   ctx.fillStyle = '#15803D';
   ctx.fill();
 
-  // Inner white circle
   ctx.beginPath();
   ctx.arc(120, 120, 74, 0, Math.PI * 2);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
 
-  // Sprout & book icon
   ctx.fillStyle = '#15803D';
   ctx.fillRect(82, 134, 76, 16);
   ctx.strokeStyle = '#166534';
@@ -187,8 +179,8 @@ function makeCellBorder(color: string, size = 6) {
 function makeParagraphLines(
   text: string,
   fontSizeHalfPt: number,
-  lineTwips = 310,
-  afterTwips = 100,
+  lineTwips = 295,
+  afterTwips = 70,
 ): Paragraph[] {
   const blocks = text
     .split(/\n\s*\n/)
@@ -197,7 +189,7 @@ function makeParagraphLines(
   if (blocks.length === 0) {
     return [
       new Paragraph({
-        spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, after: afterTwips },
+        spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
         children: [
           new TextRun({
             text: 'Deskripsi belum diisi.',
@@ -217,8 +209,8 @@ function makeParagraphLines(
         spacing: {
           line: lineTwips,
           lineRule: LineRuleType.AUTO,
-          before: idx === 0 ? 40 : 80,
-          after: idx === blocks.length - 1 ? 40 : afterTwips,
+          before: idx === 0 ? 10 : 50,
+          after: idx === blocks.length - 1 ? 10 : afterTwips,
         },
         children: [
           new TextRun({
@@ -235,11 +227,12 @@ function makeParagraphLines(
 async function buildPhotoStripTable(
   photos: string[],
   contentWidthTwips: number,
-  borderColor: string,
-): Promise<Table> {
-  const colW = Math.floor((contentWidthTwips - 240) / 3);
+): Promise<Table | null> {
+  if (photos.length === 0) return null;
+
+  const colW = Math.floor((contentWidthTwips - 160) / 3);
   const imgBoxW = 192;
-  const imgBoxH = 120;
+  const imgBoxH = 114;
 
   const loaded = await Promise.all(
     photos.slice(0, 3).map((src) => loadImageFromDataUrl(src, imgBoxW, imgBoxH, false)),
@@ -252,7 +245,7 @@ async function buildPhotoStripTable(
       new TableCell({
         width: { size: colW, type: WidthType.DXA },
         borders: NO_BORDERS,
-        margins: { top: 80, bottom: 80, left: 70, right: 70 },
+        margins: { top: 30, bottom: 30, left: 50, right: 50 },
         verticalAlign: VerticalAlign.CENTER,
         children: [
           new Paragraph({
@@ -266,14 +259,7 @@ async function buildPhotoStripTable(
                     transformation: { width: item.width, height: item.height },
                   }),
                 ]
-              : [
-                  new TextRun({
-                    text: i === 0 && photos.length === 0 ? 'Belum ada foto kegiatan' : ' ',
-                    font: FONT_SANS,
-                    size: 16,
-                    color: '94A3B8',
-                  }),
-                ],
+              : [],
           }),
         ],
       }),
@@ -281,16 +267,9 @@ async function buildPhotoStripTable(
   }
 
   return new Table({
-    width: { size: contentWidthTwips - 120, type: WidthType.DXA },
+    width: { size: contentWidthTwips - 100, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    borders: {
-      top: { style: BorderStyle.SINGLE, size: 4, color: borderColor },
-      bottom: NO_BORDER,
-      left: NO_BORDER,
-      right: NO_BORDER,
-      insideHorizontal: NO_BORDER,
-      insideVertical: NO_BORDER,
-    },
+    borders: NO_BORDERS,
     rows: [new TableRow({ children: cells })],
   });
 }
@@ -304,15 +283,14 @@ export async function exportRaportToDocx(
   const dims = PAPER_DIMENSIONS_MM.F4;
   const { margins } = pageSettings;
 
-  // Inner content width inside F4 page minus margins & frame padding
-  const marginTopTwips = mmToTwips(margins.top + 3.5);
-  const marginRightTwips = mmToTwips(margins.right + 4.5);
-  const marginBottomTwips = mmToTwips(margins.bottom + 3.5);
-  const marginLeftTwips = mmToTwips(margins.left + 4.5);
+  // Exact clean F4 margins without page border clutter
+  const marginTopTwips = mmToTwips(margins.top);
+  const marginRightTwips = mmToTwips(margins.right);
+  const marginBottomTwips = mmToTwips(margins.bottom);
+  const marginLeftTwips = mmToTwips(margins.left);
   const contentWidthTwips =
     mmToTwips(dims.width) - marginLeftTwips - marginRightTwips;
 
-  // Load images concurrently
   const logoSource = school.logoDataUrl || renderDefaultEmblemDataUrl();
   const [logoImg, passportImg] = await Promise.all([
     loadImageFromDataUrl(logoSource, 76, 76, true),
@@ -321,10 +299,10 @@ export async function exportRaportToDocx(
 
   const [agamaPhotosTable, jatiDiriPhotosTable, literasiPhotosTable, kokuPhotosTable] =
     await Promise.all([
-      buildPhotoStripTable(student.nilaiAgamaPhotos, contentWidthTwips, 'E7D3AA'),
-      buildPhotoStripTable(student.jatiDiriPhotos, contentWidthTwips, 'D8C9E3'),
-      buildPhotoStripTable(student.literasiSainsPhotos, contentWidthTwips, 'BADCE6'),
-      buildPhotoStripTable(student.kokurikulerPhotos, contentWidthTwips, 'E6BFC3'),
+      buildPhotoStripTable(student.nilaiAgamaPhotos, contentWidthTwips),
+      buildPhotoStripTable(student.jatiDiriPhotos, contentWidthTwips),
+      buildPhotoStripTable(student.literasiSainsPhotos, contentWidthTwips),
+      buildPhotoStripTable(student.kokurikulerPhotos, contentWidthTwips),
     ]);
 
   // ---------------- PAGE 1: DATA DIRI ANAK ----------------
@@ -551,7 +529,7 @@ export async function exportRaportToDocx(
             width: { size: logoCellW, type: WidthType.DXA },
             borders: NO_BORDERS,
             verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 40, bottom: 100, left: 20, right: 60 },
+            margins: { top: 30, bottom: 80, left: 20, right: 60 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -571,7 +549,7 @@ export async function exportRaportToDocx(
             width: { size: kopTextW, type: WidthType.DXA },
             borders: NO_BORDERS,
             verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 20, bottom: 100, left: 40, right: 40 },
+            margins: { top: 20, bottom: 80, left: 40, right: 40 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -631,7 +609,6 @@ export async function exportRaportToDocx(
     ],
   });
 
-  // 2-Column Student & Health Meta Grid
   const labelW = mmToTwips(24);
   const valW = Math.floor((contentWidthTwips - mmToTwips(6)) / 2) - labelW;
   const gapW = mmToTwips(6);
@@ -641,7 +618,7 @@ export async function exportRaportToDocx(
       width: { size: labelW, type: WidthType.DXA },
       borders: NO_BORDERS,
       verticalAlign: VerticalAlign.CENTER,
-      margins: { top: 30, bottom: 30, left: 0, right: 40 },
+      margins: { top: 25, bottom: 25, left: 0, right: 40 },
       children: [
         new Paragraph({
           spacing: { before: 0, after: 0 },
@@ -658,7 +635,7 @@ export async function exportRaportToDocx(
       borders: makeCellBorder('D5A373', 4),
       shading: { type: ShadingType.CLEAR, fill: 'E5ECD6', color: 'auto' },
       verticalAlign: VerticalAlign.CENTER,
-      margins: { top: 35, bottom: 35, left: 90, right: 80 },
+      margins: { top: 30, bottom: 30, left: 90, right: 80 },
       children: [
         new Paragraph({
           spacing: { before: 0, after: 0 },
@@ -699,7 +676,7 @@ export async function exportRaportToDocx(
           new TableCell({
             columnSpan: 5,
             borders: NO_BORDERS,
-            margins: { top: 40, bottom: 40 },
+            margins: { top: 30, bottom: 30 },
             children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] })],
           }),
         ],
@@ -715,7 +692,7 @@ export async function exportRaportToDocx(
     ],
   });
 
-  // Nilai Agama Table
+  // Nilai Agama Table (tight spacing between last aspect row and photo strip)
   const agamaCol1W = Math.floor(contentWidthTwips * 0.34);
   const agamaCol2W = contentWidthTwips - agamaCol1W;
 
@@ -724,14 +701,13 @@ export async function exportRaportToDocx(
     layout: TableLayoutType.FIXED,
     borders: makeCellBorder('BA9048', 6),
     rows: [
-      // Main colored title
       new TableRow({
         children: [
           new TableCell({
             columnSpan: 2,
             shading: { type: ShadingType.CLEAR, fill: 'BA9048', color: 'auto' },
             borders: makeCellBorder('BA9048', 6),
-            margins: { top: 70, bottom: 70, left: 100, right: 100 },
+            margins: { top: 55, bottom: 55, left: 100, right: 100 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -749,14 +725,13 @@ export async function exportRaportToDocx(
           }),
         ],
       }),
-      // Subheader
       new TableRow({
         children: [
           new TableCell({
             width: { size: agamaCol1W, type: WidthType.DXA },
             shading: { type: ShadingType.CLEAR, fill: 'F2DFB8', color: 'auto' },
             borders: makeCellBorder('D6BA82', 4),
-            margins: { top: 60, bottom: 60, left: 90, right: 90 },
+            margins: { top: 50, bottom: 50, left: 90, right: 90 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -777,7 +752,7 @@ export async function exportRaportToDocx(
             width: { size: agamaCol2W, type: WidthType.DXA },
             shading: { type: ShadingType.CLEAR, fill: 'F2DFB8', color: 'auto' },
             borders: makeCellBorder('D6BA82', 4),
-            margins: { top: 60, bottom: 60, left: 90, right: 90 },
+            margins: { top: 50, bottom: 50, left: 90, right: 90 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -796,7 +771,6 @@ export async function exportRaportToDocx(
           }),
         ],
       }),
-      // Aspects
       ...student.nilaiAgamaAspects.map((item, idx) => {
         const bg = idx % 2 === 1 ? 'F6EBD4' : 'FCF8EE';
         return new TableRow({
@@ -806,10 +780,10 @@ export async function exportRaportToDocx(
               shading: { type: ShadingType.CLEAR, fill: bg, color: 'auto' },
               borders: makeCellBorder('E7D3AA', 4),
               verticalAlign: VerticalAlign.CENTER,
-              margins: { top: 65, bottom: 65, left: 100, right: 100 },
+              margins: { top: 50, bottom: 50, left: 100, right: 100 },
               children: [
                 new Paragraph({
-                  spacing: { line: 265, before: 0, after: 0 },
+                  spacing: { line: 260, before: 0, after: 0 },
                   children: [
                     new TextRun({
                       text: item.aspek,
@@ -827,10 +801,10 @@ export async function exportRaportToDocx(
               shading: { type: ShadingType.CLEAR, fill: bg, color: 'auto' },
               borders: makeCellBorder('E7D3AA', 4),
               verticalAlign: VerticalAlign.CENTER,
-              margins: { top: 65, bottom: 65, left: 110, right: 110 },
+              margins: { top: 50, bottom: 50, left: 105, right: 105 },
               children: [
                 new Paragraph({
-                  spacing: { line: 275, before: 0, after: 0 },
+                  spacing: { line: 270, before: 0, after: 0 },
                   children: [
                     new TextRun({
                       text: item.deskripsi || '-',
@@ -845,22 +819,25 @@ export async function exportRaportToDocx(
           ],
         });
       }),
-      // Photo row inside box
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 2,
-            shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
-            borders: makeCellBorder('BA9048', 6),
-            margins: { top: 60, bottom: 80, left: 60, right: 60 },
-            children: [agamaPhotosTable],
-          }),
-        ],
-      }),
+      ...(agamaPhotosTable
+        ? [
+            new TableRow({
+              children: [
+                new TableCell({
+                  columnSpan: 2,
+                  shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
+                  borders: makeCellBorder('BA9048', 6),
+                  margins: { top: 40, bottom: 55, left: 45, right: 45 },
+                  children: [agamaPhotosTable],
+                }),
+              ],
+            }),
+          ]
+        : []),
     ],
   });
 
-  // Helper for Narrative + Photo Boxes (Jati Diri, Literasi, Kokurikuler)
+  // Section Box Builder — photos follow text tightly without excess gap
   const buildSectionBoxTable = (
     title: string,
     headerColor: string,
@@ -879,7 +856,7 @@ export async function exportRaportToDocx(
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: headerColor, color: 'auto' },
               borders: makeCellBorder(headerColor, 6),
-              margins: { top: 75, bottom: 75, left: 110, right: 110 },
+              margins: { top: 60, bottom: 60, left: 100, right: 100 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
@@ -902,9 +879,16 @@ export async function exportRaportToDocx(
             new TableCell({
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: bodyFill, color: 'auto' },
-              borders: makeCellBorder(headerColor, 6),
-              margins: { top: 120, bottom: 130, left: 150, right: 150 },
-              children: makeParagraphLines(description, 22, 310, 120),
+              borders: photoTable
+                ? {
+                    top: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                    left: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                    right: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                    bottom: NO_BORDER,
+                  }
+                : makeCellBorder(headerColor, 6),
+              margins: { top: 85, bottom: photoTable ? 45 : 100, left: 140, right: 140 },
+              children: makeParagraphLines(description, 22, 295, 70),
             }),
           ],
         }),
@@ -915,8 +899,13 @@ export async function exportRaportToDocx(
                   new TableCell({
                     width: { size: contentWidthTwips, type: WidthType.DXA },
                     shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
-                    borders: makeCellBorder(headerColor, 6),
-                    margins: { top: 60, bottom: 90, left: 60, right: 60 },
+                    borders: {
+                      top: NO_BORDER,
+                      left: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                      right: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                      bottom: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
+                    },
+                    margins: { top: 35, bottom: 60, left: 50, right: 50 },
                     children: [photoTable],
                   }),
                 ],
@@ -944,7 +933,7 @@ export async function exportRaportToDocx(
             width: { size: contentWidthTwips, type: WidthType.DXA },
             shading: { type: ShadingType.CLEAR, fill: 'E67E22', color: 'auto' },
             borders: makeCellBorder('E67E22', 6),
-            margins: { top: 75, bottom: 75, left: 100, right: 100 },
+            margins: { top: 60, bottom: 60, left: 100, right: 100 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -970,10 +959,10 @@ export async function exportRaportToDocx(
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: 'FCE8D5', color: 'auto' },
               borders: makeCellBorder('F0BE90', 4),
-              margins: { top: 110, bottom: item.a ? 140 : 880, left: 140, right: 140 },
+              margins: { top: 90, bottom: item.a ? 120 : 850, left: 140, right: 140 },
               children: [
                 new Paragraph({
-                  spacing: { line: 290, before: 0, after: 20 },
+                  spacing: { line: 285, before: 0, after: 20 },
                   children: [
                     new TextRun({
                       text: `${item.num}  `,
@@ -994,7 +983,7 @@ export async function exportRaportToDocx(
                   ? [
                       new Paragraph({
                         indent: { left: 320 },
-                        spacing: { line: 270, before: 0, after: 60 },
+                        spacing: { line: 265, before: 0, after: 40 },
                         children: [
                           new TextRun({
                             text: lines[1],
@@ -1011,7 +1000,7 @@ export async function exportRaportToDocx(
                   ? [
                       new Paragraph({
                         indent: { left: 320 },
-                        spacing: { line: 290, before: 40, after: 0 },
+                        spacing: { line: 285, before: 30, after: 0 },
                         children: [
                           new TextRun({
                             text: item.a,
@@ -1044,7 +1033,7 @@ export async function exportRaportToDocx(
             columnSpan: 3,
             shading: { type: ShadingType.CLEAR, fill: '8D877E', color: 'auto' },
             borders: makeCellBorder('8D877E', 6),
-            margins: { top: 70, bottom: 70, left: 100, right: 100 },
+            margins: { top: 60, bottom: 60, left: 100, right: 100 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -1069,7 +1058,7 @@ export async function exportRaportToDocx(
               width: { size: absentColW, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: 'F5F3F0', color: 'auto' },
               borders: makeCellBorder('B8B2A9', 4),
-              margins: { top: 65, bottom: 65, left: 120, right: 100 },
+              margins: { top: 55, bottom: 55, left: 120, right: 100 },
               children: [
                 new Paragraph({
                   spacing: { before: 0, after: 0 },
@@ -1098,7 +1087,7 @@ export async function exportRaportToDocx(
               width: { size: absentColW, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
               borders: makeCellBorder('B8B2A9', 4),
-              margins: { top: 75, bottom: 75, left: 120, right: 100 },
+              margins: { top: 65, bottom: 65, left: 120, right: 100 },
               children: [
                 new Paragraph({
                   spacing: { before: 0, after: 0 },
@@ -1129,7 +1118,7 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: signColW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 80, left: 100, right: 100 },
+            margins: { top: 60, left: 100, right: 100 },
             children: [
               new Paragraph({
                 spacing: { before: 0, after: 0 },
@@ -1160,7 +1149,7 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: signColW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 80, left: 320, right: 80 },
+            margins: { top: 60, left: 320, right: 80 },
             children: [
               new Paragraph({
                 spacing: { before: 0, after: 0 },
@@ -1201,7 +1190,7 @@ export async function exportRaportToDocx(
     ],
   });
 
-  // Assemble F4 Document
+  // Clean F4 Document (no page background / borders so user can add custom Word background)
   const doc = new Document({
     creator: 'SiRaport PAUD',
     title: `Raport ${student.identity.namaAnak}`,
@@ -1219,19 +1208,13 @@ export async function exportRaportToDocx(
               bottom: marginBottomTwips,
               left: marginLeftTwips,
             },
-            borders: {
-              pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 14 },
-              pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 14 },
-              pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 14 },
-              pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 14 },
-            },
           },
         },
         children: [
           // PAGE 1
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 40, after: 260 },
+            spacing: { before: 40, after: 240 },
             children: [
               new TextRun({
                 text: 'DATA DIRI ANAK',
@@ -1243,7 +1226,7 @@ export async function exportRaportToDocx(
             ],
           }),
           identityTable,
-          new Paragraph({ spacing: { before: 520, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 420, after: 0 }, children: [] }),
           page1FooterTable,
 
           // PAGE 2
@@ -1251,7 +1234,7 @@ export async function exportRaportToDocx(
           kopTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 140, after: 140 },
+            spacing: { before: 120, after: 120 },
             children: [
               new TextRun({
                 text: 'LAPORAN HASIL BELAJAR PESERTA DIDIK',
@@ -1263,7 +1246,7 @@ export async function exportRaportToDocx(
             ],
           }),
           metaGridTable,
-          new Paragraph({ spacing: { before: 160, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 130, after: 0 }, children: [] }),
           nilaiAgamaTable,
 
           // PAGE 3
@@ -1275,7 +1258,7 @@ export async function exportRaportToDocx(
             student.jatiDiriDescription,
             jatiDiriPhotosTable,
           ),
-          new Paragraph({ spacing: { before: 220, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 180, after: 0 }, children: [] }),
           buildSectionBoxTable(
             'Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni',
             '23748C',
@@ -1293,7 +1276,7 @@ export async function exportRaportToDocx(
             student.kokurikulerDescription,
             kokuPhotosTable,
           ),
-          new Paragraph({ spacing: { before: 240, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 200, after: 0 }, children: [] }),
           refleksiTable,
 
           // PAGE 5
@@ -1305,20 +1288,20 @@ export async function exportRaportToDocx(
             student.informasiPerkembanganDescription,
             null,
           ),
-          new Paragraph({ spacing: { before: 340, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 260, after: 0 }, children: [] }),
           ketidakhadiranTable,
-          new Paragraph({ spacing: { before: 420, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: 340, after: 0 }, children: [] }),
           signatureTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 280, after: 0 },
+            spacing: { before: 240, after: 0 },
             children: [
               new TextRun({ text: 'Mengetahui,', font: FONT_OREGANO, size: 24, color: '1E1E1E' }),
             ],
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 0, after: 900 },
+            spacing: { before: 0, after: 880 },
             children: [
               new TextRun({
                 text: `KEPALA ${school.jenjang.includes('TK') ? 'TK' : school.jenjang.toUpperCase()} ${school.namaSekolah.toUpperCase()}`,
@@ -1356,9 +1339,6 @@ export async function exportRaportToDocx(
       },
     ],
   });
-
-  // Unused helper reference guard
-  void mmToPx;
 
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);

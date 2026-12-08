@@ -30,14 +30,20 @@ import { exportRaportToDocx } from './utils/exportDocx';
 type ActiveTab = 'identitas' | 'penilaian' | 'sekolah' | 'kertas';
 
 const STORAGE_KEY = 'siraport_paud_workspace_v1';
+const CLEAN_LAYOUT_MIGRATION_KEY = 'siraport_clean_bg_v2';
 
 function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
+  const alreadyMigrated = localStorage.getItem(CLEAN_LAYOUT_MIGRATION_KEY) === '1';
+  if (!alreadyMigrated) {
+    localStorage.setItem(CLEAN_LAYOUT_MIGRATION_KEY, '1');
+  }
   return {
     ...state,
     pageSettings: {
       ...DEFAULT_PAGE_SETTINGS,
       ...state.pageSettings,
       paperSize: 'F4',
+      showDecorations: alreadyMigrated ? Boolean(state.pageSettings?.showDecorations) : false,
     },
   };
 }

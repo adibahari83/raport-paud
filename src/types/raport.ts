@@ -138,7 +138,7 @@ export const DEFAULT_PAGE_SETTINGS: PageSettings = {
     bottom: 10,
     left: 10,
   },
-  showDecorations: true,
+  showDecorations: false,
 };
 
 export function createSampleRaportData(): RaportStudentRecord {
