@@ -1000,9 +1000,10 @@ export async function exportRaportToDocx(
           }),
         ],
       }),
-      ...refleksiItems.map((item) => {
+      ...refleksiItems.map((item, idx) => {
         const lines = item.q.split('\n');
         const refleksiHalfPt = ptToHalfPt((isNarrow ? 10.4 : 11) + fontDelta * 0.85);
+        const blankBottomTwips = idx === 2 ? 1420 : 1080;
         return new TableRow({
           children: [
             new TableCell({
@@ -1011,7 +1012,7 @@ export async function exportRaportToDocx(
               borders: makeCellBorder('F0BE90', 4),
               margins: {
                 top: Math.round(90 * spacingScale),
-                bottom: Math.round((item.a ? 120 : 850) * Math.max(0.85, spacingScale)),
+                bottom: Math.round((item.a ? 120 : blankBottomTwips) * Math.max(0.9, spacingScale)),
                 left: 140,
                 right: 140,
               },

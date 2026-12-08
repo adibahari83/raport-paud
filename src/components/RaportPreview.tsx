@@ -612,11 +612,16 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 { num: '3.', q: student.refleksiOrtu.pertanyaan3, a: student.refleksiOrtu.jawaban3 },
               ].map((item, idx) => {
                 const lines = item.q.split('\n');
+                const blankSpaceMm = (idx === 2 ? 24 : 18) * Math.max(0.9, spacingScale);
                 return (
                   <div
                     key={idx}
-                    className="px-3.5 py-2.5 flex flex-col justify-start"
-                    style={{ minHeight: `${Math.round(34 * Math.max(0.85, spacingScale))}mm` }}
+                    className="px-3.5 flex flex-col justify-start"
+                    style={{
+                      paddingTop: '2.5mm',
+                      paddingBottom: item.a ? '3mm' : `${blankSpaceMm.toFixed(1)}mm`,
+                      minHeight: `${Math.round((idx === 2 ? 44 : 35) * Math.max(0.9, spacingScale))}mm`,
+                    }}
                   >
                     <div className="flex gap-2">
                       <span className={`shrink-0 ${headingFontCls} font-bold text-[10pt]`}>
