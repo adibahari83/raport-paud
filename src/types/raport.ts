@@ -114,7 +114,7 @@ export interface AppWorkspaceState {
 }
 
 export const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: number; label: string }> = {
-  F4: { width: 215, height: 330, label: 'F4 / Folio (215 × 330 mm)' },
+  F4: { width: 215.9, height: 330.2, label: 'F4 / Folio (215.9 × 330.2 mm)' },
 };
 
 export const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
@@ -133,10 +133,10 @@ export const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
 export const DEFAULT_PAGE_SETTINGS: PageSettings = {
   paperSize: 'F4',
   margins: {
-    top: 10,
-    right: 10,
-    bottom: 10,
-    left: 10,
+    top: 16,
+    right: 25,
+    bottom: 24,
+    left: 34,
   },
   showDecorations: false,
 };

@@ -31,11 +31,16 @@ type ActiveTab = 'identitas' | 'penilaian' | 'sekolah' | 'kertas';
 
 const STORAGE_KEY = 'siraport_paud_workspace_v1';
 const CLEAN_LAYOUT_MIGRATION_KEY = 'siraport_clean_bg_v2';
+const MARGIN_TEMPLATE_MIGRATION_KEY = 'siraport_margin_template_v3';
 
 function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
-  const alreadyMigrated = localStorage.getItem(CLEAN_LAYOUT_MIGRATION_KEY) === '1';
-  if (!alreadyMigrated) {
+  const alreadyMigratedBg = localStorage.getItem(CLEAN_LAYOUT_MIGRATION_KEY) === '1';
+  if (!alreadyMigratedBg) {
     localStorage.setItem(CLEAN_LAYOUT_MIGRATION_KEY, '1');
+  }
+  const alreadyMigratedMargin = localStorage.getItem(MARGIN_TEMPLATE_MIGRATION_KEY) === '1';
+  if (!alreadyMigratedMargin) {
+    localStorage.setItem(MARGIN_TEMPLATE_MIGRATION_KEY, '1');
   }
   return {
     ...state,
@@ -43,7 +48,10 @@ function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
       ...DEFAULT_PAGE_SETTINGS,
       ...state.pageSettings,
       paperSize: 'F4',
-      showDecorations: alreadyMigrated ? Boolean(state.pageSettings?.showDecorations) : false,
+      margins: alreadyMigratedMargin
+        ? state.pageSettings?.margins || DEFAULT_PAGE_SETTINGS.margins
+        : DEFAULT_PAGE_SETTINGS.margins,
+      showDecorations: alreadyMigratedBg ? Boolean(state.pageSettings?.showDecorations) : false,
     },
   };
 }

@@ -28,7 +28,7 @@ const PhotoSlotGrid: React.FC<{
         <div
           key={idx}
           className="overflow-hidden border border-slate-300 bg-white flex items-center justify-center"
-          style={{ height: '30mm' }}
+          style={{ height: '27mm' }}
         >
           <img
             src={src}
@@ -57,13 +57,19 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
   const pageWidthPx = dims.width * MM_TO_PX;
   const pageHeightPx = dims.height * MM_TO_PX;
 
-  // Clean page margins
+  // Exact content margins matching the template PDF (Atas 16, Kanan 25, Bawah 24, Kiri 34 mm)
   const contentStyle: React.CSSProperties = {
-    paddingTop: `${margins.top + (showDecorations ? 3 : 0)}mm`,
-    paddingRight: `${margins.right + (showDecorations ? 4 : 0)}mm`,
-    paddingBottom: `${margins.bottom + (showDecorations ? 3 : 0)}mm`,
-    paddingLeft: `${margins.left + (showDecorations ? 4 : 0)}mm`,
+    paddingTop: `${margins.top}mm`,
+    paddingRight: `${margins.right}mm`,
+    paddingBottom: `${margins.bottom}mm`,
+    paddingLeft: `${margins.left}mm`,
   };
+
+  // Outer peach border sits cleanly outside the content margins (clamped >= 4mm from paper edge)
+  const borderTopMm = Math.max(4, margins.top - 4);
+  const borderRightMm = Math.max(4, margins.right - 10);
+  const borderBottomMm = Math.max(4, margins.bottom - 5);
+  const borderLeftMm = Math.max(4, margins.left - 10);
 
   const renderPageShell = (pageIndex: number, children: React.ReactNode) => (
     <div
@@ -86,15 +92,13 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           transformOrigin: 'top left',
         }}
       >
-        {showDecorations && (
-          <PageFrameDecorations
-            showDecorations={true}
-            marginTopMm={margins.top}
-            marginRightMm={margins.right}
-            marginBottomMm={margins.bottom}
-            marginLeftMm={margins.left}
-          />
-        )}
+        <PageFrameDecorations
+          showDecorations={showDecorations}
+          marginTopMm={borderTopMm}
+          marginRightMm={borderRightMm}
+          marginBottomMm={borderBottomMm}
+          marginLeftMm={borderLeftMm}
+        />
         <div className="relative z-10 w-full h-full flex flex-col" style={contentStyle}>
           {children}
         </div>

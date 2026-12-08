@@ -283,7 +283,7 @@ export async function exportRaportToDocx(
   const dims = PAPER_DIMENSIONS_MM.F4;
   const { margins } = pageSettings;
 
-  // Exact clean F4 margins without page border clutter
+  // Exact content margins in twips matching the template PDF
   const marginTopTwips = mmToTwips(margins.top);
   const marginRightTwips = mmToTwips(margins.right);
   const marginBottomTwips = mmToTwips(margins.bottom);
@@ -1207,6 +1207,12 @@ export async function exportRaportToDocx(
               right: marginRightTwips,
               bottom: marginBottomTwips,
               left: marginLeftTwips,
+            },
+            borders: {
+              pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+              pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+              pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+              pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
             },
           },
         },

@@ -174,7 +174,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
   }
 
   const updateMargin = (key: keyof PageSettings['margins'], raw: string) => {
-    const num = Math.max(4, Math.min(30, Number(raw) || 0));
+    const num = Math.max(4, Math.min(45, Number(raw) || 0));
     onPageSettingsChange({
       ...pageSettings,
       margins: {
@@ -184,7 +184,14 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
     });
   };
 
-  const applyPreset = (val: number) => {
+  const applyTemplatePreset = () => {
+    onPageSettingsChange({
+      ...pageSettings,
+      margins: { top: 16, right: 25, bottom: 24, left: 34 },
+    });
+  };
+
+  const applyEqualPreset = (val: number) => {
     onPageSettingsChange({
       ...pageSettings,
       margins: { top: val, right: val, bottom: val, left: val },
@@ -202,14 +209,14 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
 
         <div className="p-3 rounded-md border border-amber-700 bg-amber-50/70">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900">F4 / Folio</span>
+            <span className="text-sm font-semibold text-slate-900">F4 / Folio (8.5 × 13 in)</span>
             <span className="text-xs font-mono-tabular text-amber-900">
               {dims.width} × {dims.height} mm
             </span>
           </div>
           <p className="text-xs text-slate-600 mt-1">
-            Dikunci pada ukuran F4 agar tata letak, tabel, kotak foto, dan jarak antar halaman tetap
-            rapi baik pada file PDF maupun DOCX.
+            Ukuran kertas sesuai persis dengan file PDF contoh (612 × 936 pt), agar tata letak,
+            tabel, kotak foto, dan jarak antar halaman tetap rapi di PDF maupun DOCX.
           </p>
         </div>
 
@@ -223,29 +230,29 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
           <h3 className="text-sm font-semibold text-slate-900">Pengaturan Margin (mm)</h3>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => applyPreset(6)}
-              className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
+              onClick={applyTemplatePreset}
+              className="px-2 py-1 text-[11px] font-medium border border-amber-300 text-amber-900 rounded bg-amber-50 hover:bg-amber-100 cursor-pointer"
             >
-              Rapat 6mm
+              Sesuai Template
             </button>
             <button
               type="button"
-              onClick={() => applyPreset(10)}
+              onClick={() => applyEqualPreset(10)}
               className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
             >
-              Standar 10mm
+              10mm
             </button>
             <button
               type="button"
-              onClick={() => applyPreset(15)}
+              onClick={() => applyEqualPreset(15)}
               className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
             >
-              Lebar 15mm
+              15mm
             </button>
           </div>
         </div>
@@ -256,7 +263,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
             <input
               type="number"
               min={4}
-              max={30}
+              max={45}
               className={`${INPUT_CLS} font-mono-tabular`}
               value={pageSettings.margins.top}
               onChange={(e) => updateMargin('top', e.target.value)}
@@ -267,7 +274,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
             <input
               type="number"
               min={4}
-              max={30}
+              max={45}
               className={`${INPUT_CLS} font-mono-tabular`}
               value={pageSettings.margins.bottom}
               onChange={(e) => updateMargin('bottom', e.target.value)}
@@ -278,7 +285,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
             <input
               type="number"
               min={4}
-              max={30}
+              max={45}
               className={`${INPUT_CLS} font-mono-tabular`}
               value={pageSettings.margins.left}
               onChange={(e) => updateMargin('left', e.target.value)}
@@ -289,7 +296,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
             <input
               type="number"
               min={4}
-              max={30}
+              max={45}
               className={`${INPUT_CLS} font-mono-tabular`}
               value={pageSettings.margins.right}
               onChange={(e) => updateMargin('right', e.target.value)}
@@ -301,9 +308,9 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
       <section className="space-y-3 border-t border-slate-200 pt-4">
         <label className="flex items-center justify-between gap-3 cursor-pointer">
           <div>
-            <div className="text-sm font-medium text-slate-900">Bingkai & Ornamen Halaman</div>
+            <div className="text-sm font-medium text-slate-900">Ornamen Gambar Sudut</div>
             <div className="text-xs text-slate-500">
-              Nonaktif secara bawaan agar bersih dan siap ditambah background sendiri di Word
+              Nonaktif secara bawaan agar bersih; garis tepi halaman tetap dipertahankan
             </div>
           </div>
           <input
