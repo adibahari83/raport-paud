@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Upload, X } from 'lucide-react';
 import { type RaportStudentRecord } from '../types/raport';
-import { resizeImageToSlot, dataUrlToInlinePart } from '../utils/mediaAndPdf';
+import { resizeImageToSlot, prepareDataUrlForAi } from '../utils/mediaAndPdf';
 import { PhotoUploader } from './PhotoUploader';
 
 type SectionKey =
@@ -15,6 +15,7 @@ interface StudentFormEditorProps {
   mode: 'identitas' | 'penilaian';
   student: RaportStudentRecord;
   onChange: (updated: RaportStudentRecord) => void;
+  onPatchStudent?: (studentId: string, patch: Partial<RaportStudentRecord>) => void;
 }
 
 const INPUT_CLS =
@@ -26,6 +27,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
   mode,
   student,
   onChange,
+  onPatchStudent,
 }) => {
   const [loadingSection, setLoadingSection] = useState<SectionKey | 'all' | null>(null);
   const [loadingNickname, setLoadingNickname] = useState(false);
@@ -33,10 +35,16 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuccessMsg, setAiSuccessMsg] = useState<string | null>(null);
+  const [sectionFeedback, setSectionFeedback] = useState<
+    Partial<Record<SectionKey, { type: 'error' | 'success'; text: string }>>
+  >({});
 
   useEffect(() => {
     setNicknameSuggestions([]);
     setNicknameError(null);
+    setAiError(null);
+    setAiSuccessMsg(null);
+    setSectionFeedback({});
   }, [student.id]);
 
   const updateIdentity = (patch: Partial<RaportStudentRecord['identity']>) => {
@@ -67,9 +75,33 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     e.target.value = '';
   };
 
+  const parseJsonResponse = async (res: Response): Promise<Record<string, unknown>> => {
+    const rawText = await res.text();
+    try {
+      return rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+    } catch {
+      if (!res.ok) {
+        throw new Error(`Server mengembalikan status ${res.status}. Pastikan server berjalan dan kunci API Gemini aktif.`);
+      }
+      throw new Error('Respons server AI tidak valid.');
+    }
+  };
+
+  const applyPatch = (studentId: string, patch: Partial<RaportStudentRecord>) => {
+    if (onPatchStudent) {
+      onPatchStudent(studentId, patch);
+    } else {
+      onChange({ ...student, ...patch, updatedAt: new Date().toISOString() });
+    }
+  };
+
   const handleSuggestNickname = async () => {
     setNicknameError(null);
     setAiError(null);
+    if (!student.identity.namaAnak.trim()) {
+      setNicknameError('Isi Nama Lengkap Anak terlebih dahulu.');
+      return;
+    }
     setLoadingNickname(true);
     try {
       const res = await fetch('/api/ai/suggest-nickname', {
@@ -80,9 +112,13 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
           gender: student.identity.jenisKelamin,
         }),
       });
-      const payload = await res.json();
+      const payload = await parseJsonResponse(res);
       if (!res.ok) {
-        throw new Error(payload?.error || 'Gagal meminta saran nama panggilan AI.');
+        throw new Error(
+          typeof payload.error === 'string'
+            ? payload.error
+            : 'Gagal meminta saran nama panggilan AI.',
+        );
       }
       const list = Array.isArray(payload.suggestions)
         ? payload.suggestions.map((s: unknown) => String(s).trim()).filter(Boolean)
@@ -90,6 +126,8 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
       if (list.length > 0) {
         setNicknameSuggestions(list);
         updateIdentity({ namaPanggilan: list[0] });
+      } else {
+        setNicknameError('AI tidak memberikan saran nama panggilan. Silakan ketik manual.');
       }
     } catch (err) {
       setNicknameError(
@@ -100,10 +138,10 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     }
   };
 
-  const callGenerateApi = async (
+  const callGeneratePatch = async (
     sectionType: SectionKey,
     currentRecord: RaportStudentRecord,
-  ): Promise<RaportStudentRecord> => {
+  ): Promise<Partial<RaportStudentRecord>> => {
     let briefNotes = '';
     let photos: string[] = [];
 
@@ -123,9 +161,10 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
       briefNotes = currentRecord.informasiPerkembanganNotes;
     }
 
-    const images = photos
-      .map(dataUrlToInlinePart)
-      .filter((item): item is { mimeType: string; data: string } => item !== null);
+    const prepared = await Promise.all(photos.slice(0, 3).map(prepareDataUrlForAi));
+    const images = prepared.filter(
+      (item): item is { mimeType: string; data: string } => item !== null,
+    );
 
     const res = await fetch('/api/ai/generate-section', {
       method: 'POST',
@@ -154,39 +193,65 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
       }),
     });
 
-    const payload = await res.json();
+    const payload = await parseJsonResponse(res);
     if (!res.ok) {
-      throw new Error(payload?.error || 'Gagal menghubungi layanan AI.');
+      throw new Error(
+        typeof payload.error === 'string' ? payload.error : 'Gagal menghubungi layanan AI.',
+      );
     }
 
-    const next = { ...currentRecord, updatedAt: new Date().toISOString() };
-    if (sectionType === 'nilaiAgama' && Array.isArray(payload.descriptions)) {
-      next.nilaiAgamaAspects = currentRecord.nilaiAgamaAspects.map((item, idx) => ({
-        ...item,
-        deskripsi: payload.descriptions[idx] || item.deskripsi,
-      }));
-    } else if (sectionType === 'jatiDiri' && typeof payload.text === 'string') {
-      next.jatiDiriDescription = payload.text;
-    } else if (sectionType === 'literasiSains' && typeof payload.text === 'string') {
-      next.literasiSainsDescription = payload.text;
-    } else if (sectionType === 'kokurikuler' && typeof payload.text === 'string') {
-      next.kokurikulerDescription = payload.text;
-    } else if (sectionType === 'informasiPerkembangan' && typeof payload.text === 'string') {
-      next.informasiPerkembanganDescription = payload.text;
+    const descList = Array.isArray(payload.descriptions) ? payload.descriptions : null;
+    if (sectionType === 'nilaiAgama' && descList) {
+      return {
+        nilaiAgamaAspects: currentRecord.nilaiAgamaAspects.map((item, idx) => ({
+          ...item,
+          deskripsi: String(descList[idx] ?? '').trim() || item.deskripsi,
+        })),
+      };
     }
-    return next;
+    if (sectionType === 'jatiDiri' && typeof payload.text === 'string' && payload.text.trim()) {
+      return { jatiDiriDescription: payload.text.trim() };
+    }
+    if (sectionType === 'literasiSains' && typeof payload.text === 'string' && payload.text.trim()) {
+      return { literasiSainsDescription: payload.text.trim() };
+    }
+    if (sectionType === 'kokurikuler' && typeof payload.text === 'string' && payload.text.trim()) {
+      return { kokurikulerDescription: payload.text.trim() };
+    }
+    if (
+      sectionType === 'informasiPerkembangan' &&
+      typeof payload.text === 'string' &&
+      payload.text.trim()
+    ) {
+      return { informasiPerkembanganDescription: payload.text.trim() };
+    }
+    throw new Error('AI tidak mengembalikan isi deskripsi. Silakan coba lagi.');
   };
 
   const handleGenerateOne = async (sectionType: SectionKey) => {
     setAiError(null);
     setAiSuccessMsg(null);
+    setSectionFeedback((prev) => ({ ...prev, [sectionType]: undefined }));
     setLoadingSection(sectionType);
+    const snapshot = student;
     try {
-      const updated = await callGenerateApi(sectionType, student);
-      onChange(updated);
+      const patch = await callGeneratePatch(sectionType, snapshot);
+      applyPatch(snapshot.id, patch);
+      setSectionFeedback((prev) => ({
+        ...prev,
+        [sectionType]: {
+          type: 'success',
+          text: 'Deskripsi AI berhasil dibuat dan langsung tampil di pratinjau.',
+        },
+      }));
       setAiSuccessMsg('Deskripsi AI berhasil dibuat dan diterapkan ke pratinjau.');
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Terjadi kesalahan saat memanggil AI.');
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat memanggil AI.';
+      setSectionFeedback((prev) => ({
+        ...prev,
+        [sectionType]: { type: 'error', text: msg },
+      }));
+      setAiError(msg);
     } finally {
       setLoadingSection(null);
     }
@@ -195,28 +260,59 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
   const handleGenerateAll = async () => {
     setAiError(null);
     setAiSuccessMsg(null);
+    setSectionFeedback({});
     setLoadingSection('all');
-    let working = student;
+    const snapshot = student;
     try {
       const targets: SectionKey[] = ['nilaiAgama', 'jatiDiri', 'literasiSains', 'kokurikuler'];
-      for (const sec of targets) {
-        const hasInput =
-          (sec === 'nilaiAgama' &&
-            (working.nilaiAgamaNotes.trim() || working.nilaiAgamaPhotos.length > 0)) ||
-          (sec === 'jatiDiri' &&
-            (working.jatiDiriNotes.trim() || working.jatiDiriPhotos.length > 0)) ||
-          (sec === 'literasiSains' &&
-            (working.literasiSainsNotes.trim() || working.literasiSainsPhotos.length > 0)) ||
-          (sec === 'kokurikuler' &&
-            (working.kokurikulerNotes.trim() || working.kokurikulerPhotos.length > 0));
-        if (hasInput) {
-          working = await callGenerateApi(sec, working);
-          onChange(working);
+      const settled = await Promise.allSettled(
+        targets.map((sec) => callGeneratePatch(sec, snapshot)),
+      );
+
+      const combinedPatch: Partial<RaportStudentRecord> = {};
+      const nextFeedback: Partial<Record<SectionKey, { type: 'error' | 'success'; text: string }>> =
+        {};
+      let successCount = 0;
+      let firstErrorMsg = '';
+
+      settled.forEach((result, idx) => {
+        const sec = targets[idx];
+        if (result.status === 'fulfilled') {
+          Object.assign(combinedPatch, result.value);
+          successCount++;
+          nextFeedback[sec] = { type: 'success', text: 'Berhasil disusun AI.' };
+        } else {
+          const msg =
+            result.reason instanceof Error ? result.reason.message : 'Gagal disusun AI.';
+          if (!firstErrorMsg) firstErrorMsg = msg;
+          nextFeedback[sec] = { type: 'error', text: msg };
         }
+      });
+
+      const mergedAfterCore: RaportStudentRecord = { ...snapshot, ...combinedPatch };
+      if (Object.keys(combinedPatch).length > 0) {
+        applyPatch(snapshot.id, combinedPatch);
       }
-      working = await callGenerateApi('informasiPerkembangan', working);
-      onChange(working);
-      setAiSuccessMsg('Seluruh bagian yang memiliki foto/catatan telah diperbarui oleh AI.');
+
+      try {
+        const summaryPatch = await callGeneratePatch('informasiPerkembangan', mergedAfterCore);
+        applyPatch(snapshot.id, summaryPatch);
+        successCount++;
+        nextFeedback.informasiPerkembangan = { type: 'success', text: 'Ringkasan berhasil disusun AI.' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyusun ringkasan AI.';
+        if (!firstErrorMsg) firstErrorMsg = msg;
+        nextFeedback.informasiPerkembangan = { type: 'error', text: msg };
+      }
+
+      setSectionFeedback(nextFeedback);
+      if (successCount === 5) {
+        setAiSuccessMsg('Seluruh 5 bagian deskripsi raport berhasil dibuat otomatis oleh AI.');
+      } else if (successCount > 0) {
+        setAiError(`${successCount} dari 5 bagian berhasil dibuat. Sebagian gagal: ${firstErrorMsg}`);
+      } else {
+        setAiError(firstErrorMsg || 'Gagal menghubungi layanan AI.');
+      }
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Sebagian proses AI gagal.');
     } finally {
@@ -292,7 +388,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
                 />
                 <button
                   type="button"
-                  disabled={loadingNickname || !student.identity.namaAnak.trim()}
+                  disabled={loadingNickname}
                   onClick={handleSuggestNickname}
                   title="Sarankan nama panggilan otomatis dari Nama Lengkap menggunakan AI"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
@@ -621,7 +717,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             />
             <button
               type="button"
-              disabled={loadingNickname || !student.identity.namaAnak.trim()}
+              disabled={loadingNickname}
               onClick={handleSuggestNickname}
               title="Sarankan nama panggilan otomatis dari Nama Lengkap menggunakan AI"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 rounded-md disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
@@ -703,9 +799,20 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>Buat Deskripsi AI</span>
+            <span>{loadingSection === 'nilaiAgama' ? 'Menyusun...' : 'Buat Deskripsi AI'}</span>
           </button>
         </div>
+        {sectionFeedback.nilaiAgama && (
+          <div
+            className={`px-2.5 py-1.5 text-xs rounded-md border ${
+              sectionFeedback.nilaiAgama.type === 'error'
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}
+          >
+            {sectionFeedback.nilaiAgama.text}
+          </div>
+        )}
 
         <PhotoUploader
           label="Foto Kegiatan Nilai Agama (maks. 3)"
@@ -767,9 +874,20 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>Buat Deskripsi AI</span>
+            <span>{loadingSection === 'jatiDiri' ? 'Menyusun...' : 'Buat Deskripsi AI'}</span>
           </button>
         </div>
+        {sectionFeedback.jatiDiri && (
+          <div
+            className={`px-2.5 py-1.5 text-xs rounded-md border ${
+              sectionFeedback.jatiDiri.type === 'error'
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}
+          >
+            {sectionFeedback.jatiDiri.text}
+          </div>
+        )}
 
         <PhotoUploader
           label="Foto Kegiatan Jati Diri (maks. 3)"
@@ -816,9 +934,20 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>Buat Deskripsi AI</span>
+            <span>{loadingSection === 'literasiSains' ? 'Menyusun...' : 'Buat Deskripsi AI'}</span>
           </button>
         </div>
+        {sectionFeedback.literasiSains && (
+          <div
+            className={`px-2.5 py-1.5 text-xs rounded-md border ${
+              sectionFeedback.literasiSains.type === 'error'
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}
+          >
+            {sectionFeedback.literasiSains.text}
+          </div>
+        )}
 
         <PhotoUploader
           label="Foto Kegiatan Literasi, Matematika & Seni (maks. 3)"
@@ -863,9 +992,20 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>Buat Deskripsi AI</span>
+            <span>{loadingSection === 'kokurikuler' ? 'Menyusun...' : 'Buat Deskripsi AI'}</span>
           </button>
         </div>
+        {sectionFeedback.kokurikuler && (
+          <div
+            className={`px-2.5 py-1.5 text-xs rounded-md border ${
+              sectionFeedback.kokurikuler.type === 'error'
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}
+          >
+            {sectionFeedback.kokurikuler.text}
+          </div>
+        )}
 
         <div>
           <label className={LABEL_CLS}>Judul Kegiatan / Projek Kokurikuler</label>
@@ -922,9 +1062,22 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            <span>Buat Ringkasan AI</span>
+            <span>
+              {loadingSection === 'informasiPerkembangan' ? 'Menyusun...' : 'Buat Ringkasan AI'}
+            </span>
           </button>
         </div>
+        {sectionFeedback.informasiPerkembangan && (
+          <div
+            className={`px-2.5 py-1.5 text-xs rounded-md border ${
+              sectionFeedback.informasiPerkembangan.type === 'error'
+                ? 'text-red-700 bg-red-50 border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}
+          >
+            {sectionFeedback.informasiPerkembangan.text}
+          </div>
+        )}
 
         <div>
           <label className={LABEL_CLS}>Catatan Penekanan / Rekomendasi Guru</label>

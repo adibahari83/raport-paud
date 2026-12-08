@@ -173,10 +173,8 @@ app.post('/api/ai/generate-section', async (req: Request, res: Response) => {
     }
   }
 
-  if (!briefNotes && imageParts.length === 0 && body.sectionType !== 'informasiPerkembangan') {
-    res.status(400).json({
-      error: 'Unggah minimal 1 foto kegiatan atau isi catatan singkat capaian siswa terlebih dahulu.',
-    });
+  if (!body.sectionType) {
+    res.status(400).json({ error: 'Jenis bagian raport (sectionType) wajib diisi.' });
     return;
   }
 
@@ -218,7 +216,12 @@ ${nicknameInstruction}
 Nama Lengkap: ${fullName}
 Nama Panggilan: ${nickname}
 Kelompok/Kelas: ${ageGroup}
-Catatan singkat guru: ${briefNotes || '(tidak ada catatan tambahan, amati aktivitas dari foto terlampir)'}
+Catatan singkat guru: ${
+        briefNotes ||
+        (imageParts.length > 0
+          ? '(amati aktivitas nyata anak dari foto terlampir)'
+          : '(tidak ada catatan khusus; susun draf awal perkembangan yang positif dan wajar sesuai usia anak TK Kurikulum Merdeka untuk setiap aspek)')
+      }
 
 Buat tepat ${aspects.length} deskripsi singkat (masing-masing 1 kalimat padat sekitar 15–22 kata) sesuai urutan aspek pembiasaan berikut:
 ${aspects.map((a, idx) => `${idx + 1}. ${a}`).join('\n')}
@@ -250,34 +253,48 @@ Kembalikan JSON sesuai skema dengan array "descriptions" berisi ${aspects.length
         }),
       );
 
-      const parsed = JSON.parse((response.text ?? '{"descriptions":[]}').trim()) as {
+      const rawJson = (response.text ?? '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      const parsed = JSON.parse(rawJson || '{"descriptions":[]}') as {
         descriptions?: string[];
       };
-      res.json({
-        descriptions: Array.isArray(parsed.descriptions) ? parsed.descriptions : [],
-      });
+      const descriptions = Array.isArray(parsed.descriptions)
+        ? parsed.descriptions.map((d) => String(d ?? '').trim())
+        : [];
+      if (descriptions.filter(Boolean).length === 0) {
+        res.status(502).json({ error: 'AI tidak mengembalikan isi deskripsi. Silakan coba lagi.' });
+        return;
+      }
+      res.json({ descriptions });
       return;
     }
 
     let sectionPrompt = '';
+    const emptyPhotoOrStarterHint =
+      imageParts.length > 0
+        ? '(amati aktivitas nyata anak dari foto terlampir)'
+        : '(tidak ada catatan khusus; susun draf awal capaian perkembangan anak TK Kurikulum Merdeka yang wajar, hangat, dan positif sesuai kelompok usianya)';
     if (body.sectionType === 'jatiDiri') {
       sectionPrompt = `Susun narasi raport untuk elemen "Jati Diri" (pengenalan identitas diri, kemandirian sehari-hari, kepercayaan diri, interaksi sosial, pengelolaan emosi, aturan/giliran).
 Nama Panggilan: ${nickname}
 Kelompok/Kelas: ${ageGroup}
-Catatan singkat guru: ${briefNotes || '(amati aktivitas dari foto terlampir)'}
+Catatan singkat guru: ${briefNotes || emptyPhotoOrStarterHint}
 Format: Tulis tepat 2 paragraf yang dipisahkan oleh satu baris kosong. Setiap paragraf 3-4 kalimat (total sekitar 90-125 kata) agar pas dengan kotak raport.`;
     } else if (body.sectionType === 'literasiSains') {
       sectionPrompt = `Susun narasi raport untuk elemen "Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni".
 Nama Panggilan: ${nickname}
 Kelompok/Kelas: ${ageGroup}
-Catatan singkat guru: ${briefNotes || '(amati aktivitas dari foto terlampir)'}
+Catatan singkat guru: ${briefNotes || emptyPhotoOrStarterHint}
 Format: Tulis tepat 2 paragraf yang dipisahkan oleh satu baris kosong. Paragraf 1 membahas literasi awal dan matematika/berhitung/klasifikasi; Paragraf 2 membahas sains/eksperimen, teknologi/alat bantu, dan kreativitas seni. Total sekitar 95-130 kata agar pas dengan kotak raport.`;
     } else if (body.sectionType === 'kokurikuler') {
       const title = (body.kokurikulerTitle || 'Projek Kokurikuler').trim();
       sectionPrompt = `Susun narasi raport untuk kegiatan "${title}".
 Nama Panggilan: ${nickname}
 Kelompok/Kelas: ${ageGroup}
-Catatan singkat guru: ${briefNotes || '(amati aktivitas anak dalam foto terlampir)'}
+Catatan singkat guru: ${briefNotes || emptyPhotoOrStarterHint}
 Format: Tulis 1 paragraf utuh yang mengalir (4-5 kalimat, sekitar 65-90 kata) yang menggambarkan antusiasme, proses kegiatan, kerja sama, keterampilan motorik/kemandirian yang terlatih, serta sikap positif anak.`;
     } else {
       const ctx = body.existingContext || {};
@@ -305,8 +322,14 @@ Format: Tulis 1 paragraf ringkasan menyeluruh (5-6 kalimat, sekitar 75-100 kata)
       }),
     );
 
+    const generatedText = (response.text ?? '').trim();
+    if (!generatedText) {
+      res.status(502).json({ error: 'AI tidak menghasilkan teks deskripsi. Silakan coba klik ulang.' });
+      return;
+    }
+
     res.json({
-      text: (response.text ?? '').trim(),
+      text: generatedText,
     });
   } catch (err) {
     console.error('Gemini API error:', err);
@@ -385,7 +408,12 @@ Aturan:
       }),
     );
 
-    const parsed = JSON.parse((response.text ?? '{"suggestions":[]}').trim()) as {
+    const rawJson = (response.text ?? '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    const parsed = JSON.parse(rawJson || '{"suggestions":[]}') as {
       suggestions?: string[];
     };
     const suggestions = Array.isArray(parsed.suggestions)

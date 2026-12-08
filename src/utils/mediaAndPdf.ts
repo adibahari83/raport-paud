@@ -88,6 +88,41 @@ export function dataUrlToInlinePart(dataUrl: string): { mimeType: string; data: 
 }
 
 /**
+ * Ensures any photo sent to the AI backend stays lightweight (< ~200KB)
+ * so reverse proxies and mobile connections never fail with payload limits.
+ */
+export function prepareDataUrlForAi(dataUrl: string): Promise<{ mimeType: string; data: string } | null> {
+  const inline = dataUrlToInlinePart(dataUrl);
+  if (!inline) return Promise.resolve(null);
+  if (inline.data.length <= 280_000) {
+    return Promise.resolve(inline);
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve(inline);
+    img.onload = () => {
+      const targetW = 720;
+      const targetH = Math.max(240, Math.round((img.height / Math.max(1, img.width)) * targetW));
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(inline);
+        return;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const compact = canvas.toDataURL('image/jpeg', 0.78);
+      resolve(dataUrlToInlinePart(compact) ?? inline);
+    };
+    img.src = dataUrl;
+  });
+}
+
+/**
  * Automatically exports all Raport page DOM nodes into a crisp multi-page PDF
  * with exact F4 (215x330mm) or A4 (210x297mm) dimensions.
  */

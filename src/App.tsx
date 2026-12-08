@@ -172,6 +172,15 @@ export default function App() {
     }));
   };
 
+  const patchStudentById = (studentId: string, patch: Partial<RaportStudentRecord>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === studentId ? { ...s, ...patch, updatedAt: new Date().toISOString() } : s,
+      ),
+    }));
+  };
+
   const handleAddStudent = () => {
     const nextStudent = createEmptyRaportData(workspace.students.length + 1);
     setWorkspace((prev) => ({
@@ -627,6 +636,7 @@ export default function App() {
                 mode={activeTab}
                 student={activeStudent}
                 onChange={updateActiveStudent}
+                onPatchStudent={patchStudentById}
               />
             )}
             {(activeTab === 'sekolah' || activeTab === 'kertas') && (
