@@ -114,28 +114,28 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
     </div>
   );
 
-  const identityRows: Array<{ label: string; value: string; indent?: boolean }> = [
-    { label: '1.   Nama Anak', value: student.identity.namaAnak },
-    { label: 'Nama Panggilan', value: student.identity.namaPanggilan, indent: true },
-    { label: '2.   NIK', value: student.identity.nik },
-    { label: '3.   NISN/NIS', value: student.identity.nisn || '-' },
-    { label: '4.   Jenis Kelamin', value: student.identity.jenisKelamin },
-    { label: '5.   Tempat, Tanggal Lahir', value: student.identity.tempatTanggalLahir },
-    { label: '6.   Agama', value: student.identity.agama },
-    { label: '7.   Anak ke', value: student.identity.anakKe },
-    { label: '8.   Orang Tua/Wali', value: '' },
-    { label: 'Nama Ayah', value: student.identity.namaAyah, indent: true },
-    { label: 'Nama Ibu', value: student.identity.namaIbu, indent: true },
-    { label: 'Nomor HP', value: student.identity.nomorHp, indent: true },
-    { label: '9.   Pekerjaan Orang Tua/Wali', value: '' },
-    { label: 'Ayah', value: student.identity.pekerjaanAyah, indent: true },
-    { label: 'Ibu', value: student.identity.pekerjaanIbu, indent: true },
-    { label: '10.  Alamat Orang Tua/Wali', value: '' },
-    { label: 'Nama Jalan/Desa', value: student.identity.jalanDesa, indent: true },
-    { label: 'Kecamatan', value: student.identity.kecamatan, indent: true },
-    { label: 'Kabupaten/Kota', value: student.identity.kabupatenKota, indent: true },
-    { label: 'Provinsi', value: student.identity.provinsi, indent: true },
-    { label: 'Kode Pos', value: student.identity.kodePos, indent: true },
+  const identityRows: Array<{ num: string; label: string; value: string; isGroup?: boolean }> = [
+    { num: '1.', label: 'Nama Anak', value: student.identity.namaAnak },
+    { num: '', label: 'Nama Panggilan', value: student.identity.namaPanggilan },
+    { num: '2.', label: 'NIK', value: student.identity.nik },
+    { num: '3.', label: 'NISN/NIS', value: student.identity.nisn || '-' },
+    { num: '4.', label: 'Jenis Kelamin', value: student.identity.jenisKelamin },
+    { num: '5.', label: 'Tempat, Tanggal Lahir', value: student.identity.tempatTanggalLahir },
+    { num: '6.', label: 'Agama', value: student.identity.agama },
+    { num: '7.', label: 'Anak ke', value: student.identity.anakKe },
+    { num: '8.', label: 'Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Nama Ayah', value: student.identity.namaAyah },
+    { num: '', label: 'Nama Ibu', value: student.identity.namaIbu },
+    { num: '', label: 'Nomor HP', value: student.identity.nomorHp },
+    { num: '9.', label: 'Pekerjaan Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Ayah', value: student.identity.pekerjaanAyah },
+    { num: '', label: 'Ibu', value: student.identity.pekerjaanIbu },
+    { num: '10.', label: 'Alamat Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Nama Jalan/Desa', value: student.identity.jalanDesa },
+    { num: '', label: 'Kecamatan', value: student.identity.kecamatan },
+    { num: '', label: 'Kabupaten/Kota', value: student.identity.kabupatenKota },
+    { num: '', label: 'Provinsi', value: student.identity.provinsi },
+    { num: '', label: 'Kode Pos', value: student.identity.kodePos },
   ];
 
   const renderParagraphs = (text: string) => {
@@ -178,28 +178,22 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
               letterSpacing: '0.01em',
             }}
           >
-            {identityRows.map((row, idx) => {
-              const isGroupHeader = row.value === '' && !row.indent && /^[89]|^10/.test(row.label);
-              return (
-                <div key={idx} className="flex items-baseline" style={{ marginBottom: '1.2mm' }}>
-                  <div
-                    className="shrink-0 whitespace-pre"
-                    style={{
-                      width: '56mm',
-                      paddingLeft: row.indent ? '8mm' : '0',
-                    }}
-                  >
-                    {row.label}
-                  </div>
-                  {!isGroupHeader && (
-                    <>
-                      <div className="w-5 shrink-0 text-center">:</div>
-                      <div className="flex-1 font-normal break-words">{row.value || '-'}</div>
-                    </>
-                  )}
+            {identityRows.map((row, idx) => (
+              <div key={idx} className="flex items-baseline" style={{ marginBottom: '1.2mm' }}>
+                <div className="shrink-0" style={{ width: '8mm' }}>
+                  {row.num}
                 </div>
-              );
-            })}
+                <div className="shrink-0" style={{ width: '48mm' }}>
+                  {row.label}
+                </div>
+                {!row.isGroup && (
+                  <>
+                    <div className="w-5 shrink-0 text-center">:</div>
+                    <div className="flex-1 font-normal break-words">{row.value || '-'}</div>
+                  </>
+                )}
+              </div>
+            ))}
           </div>
 
           {/* Foto 3x4 & Tanda Tangan Kepala Sekolah */}

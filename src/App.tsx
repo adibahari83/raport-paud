@@ -3,12 +3,14 @@ import {
   Copy,
   Download,
   FileDown,
+  FileSpreadsheet,
   FileText,
   Loader2,
   Plus,
   Printer,
   Trash2,
   Upload,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -26,6 +28,11 @@ import { StudentFormEditor } from './components/StudentFormEditor';
 import { PaperAndSchoolPanel } from './components/PaperAndSchoolPanel';
 import { exportRaportToPdf } from './utils/mediaAndPdf';
 import { exportRaportToDocx } from './utils/exportDocx';
+import {
+  downloadExcelTemplate,
+  exportStudentsToExcel,
+  importStudentsFromExcel,
+} from './utils/excelStudents';
 
 type ActiveTab = 'identitas' | 'penilaian' | 'sekolah' | 'kertas';
 
@@ -89,10 +96,13 @@ export default function App() {
     null,
   );
   const [exportingDocx, setExportingDocx] = useState(false);
+  const [importingExcel, setImportingExcel] = useState(false);
+  const [excelNotice, setExcelNotice] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const excelImportInputRef = useRef<HTMLInputElement | null>(null);
   const serverHydratedRef = useRef(false);
 
   const activeStudent =
@@ -270,6 +280,61 @@ export default function App() {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleDownloadExcelTemplate = () => {
+    setExportError(null);
+    setExcelNotice(null);
+    try {
+      downloadExcelTemplate();
+      setExcelNotice('Template Excel berhasil diunduh. Isi data mulai baris ke-2 lalu klik Impor Excel.');
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal membuat template Excel.');
+    }
+  };
+
+  const handleExportStudentsExcel = () => {
+    setExportError(null);
+    setExcelNotice(null);
+    try {
+      exportStudentsToExcel(workspace.students);
+      setExcelNotice(`Berhasil mengekspor ${workspace.students.length} data siswa ke Excel.`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal mengekspor data siswa ke Excel.');
+    }
+  };
+
+  const handleImportStudentsExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setExportError(null);
+    setExcelNotice(null);
+    setImportingExcel(true);
+    try {
+      const prevCount = workspace.students.length;
+      const result = await importStudentsFromExcel(file, workspace.students);
+      const firstNewStudent =
+        result.addedCount > 0 ? result.students[prevCount] : result.students[0];
+
+      setWorkspace((prev) => ({
+        ...prev,
+        students: result.students,
+        activeStudentId: firstNewStudent?.id || prev.activeStudentId,
+      }));
+
+      const parts: string[] = [];
+      if (result.addedCount > 0) parts.push(`${result.addedCount} siswa baru ditambahkan`);
+      if (result.updatedCount > 0) parts.push(`${result.updatedCount} siswa diperbarui`);
+      setExcelNotice(`Impor Excel selesai: ${parts.join(', ')}.`);
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Gagal membaca file Excel. Gunakan template dari aplikasi.',
+      );
+    } finally {
+      setImportingExcel(false);
+    }
   };
 
   const dims = PAPER_DIMENSIONS_MM.F4;
@@ -476,11 +541,82 @@ export default function App() {
                 />
               </div>
             </div>
+
+            {/* Bulk Excel Data Siswa Toolbar */}
+            <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Data Masal Excel</span>
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                <button
+                  type="button"
+                  onClick={handleDownloadExcelTemplate}
+                  title="Unduh template Excel kosong beserta contoh pengisian"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Template</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={importingExcel}
+                  onClick={() => excelImportInputRef.current?.click()}
+                  title="Impor banyak data siswa sekaligus dari file Excel"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-emerald-700 text-white rounded hover:bg-emerald-800 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                >
+                  {importingExcel ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Upload className="w-3 h-3" />
+                  )}
+                  <span>Impor</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportStudentsExcel}
+                  title="Ekspor seluruh data siswa tersimpan ke Excel"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-emerald-300 rounded text-emerald-800 hover:bg-emerald-50 cursor-pointer whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="w-3 h-3" />
+                  <span>Ekspor</span>
+                </button>
+                <input
+                  ref={excelImportInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  className="hidden"
+                  onChange={handleImportStudentsExcel}
+                />
+              </div>
+            </div>
           </div>
 
+          {excelNotice && (
+            <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md flex items-start justify-between gap-2">
+              <span>{excelNotice}</span>
+              <button
+                type="button"
+                aria-label="Tutup notifikasi"
+                onClick={() => setExcelNotice(null)}
+                className="text-emerald-700 hover:text-emerald-950 shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {exportError && (
-            <div className="mx-4 mt-3 p-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md">
-              {exportError}
+            <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md flex items-start justify-between gap-2">
+              <span>{exportError}</span>
+              <button
+                type="button"
+                aria-label="Tutup pesan kesalahan"
+                onClick={() => setExportError(null)}
+                className="text-red-600 hover:text-red-900 shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 

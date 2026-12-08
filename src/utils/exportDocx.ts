@@ -314,46 +314,64 @@ export async function exportRaportToDocx(
     ]);
 
   // ---------------- PAGE 1: DATA DIRI ANAK ----------------
-  const identityRowsData: Array<{ label: string; value: string; indent?: boolean }> = [
-    { label: '1.   Nama Anak', value: student.identity.namaAnak },
-    { label: 'Nama Panggilan', value: student.identity.namaPanggilan, indent: true },
-    { label: '2.   NIK', value: student.identity.nik },
-    { label: '3.   NISN/NIS', value: student.identity.nisn || '-' },
-    { label: '4.   Jenis Kelamin', value: student.identity.jenisKelamin },
-    { label: '5.   Tempat, Tanggal Lahir', value: student.identity.tempatTanggalLahir },
-    { label: '6.   Agama', value: student.identity.agama },
-    { label: '7.   Anak ke', value: student.identity.anakKe },
-    { label: '8.   Orang Tua/Wali', value: '' },
-    { label: 'Nama Ayah', value: student.identity.namaAyah, indent: true },
-    { label: 'Nama Ibu', value: student.identity.namaIbu, indent: true },
-    { label: 'Nomor HP', value: student.identity.nomorHp, indent: true },
-    { label: '9.   Pekerjaan Orang Tua/Wali', value: '' },
-    { label: 'Ayah', value: student.identity.pekerjaanAyah, indent: true },
-    { label: 'Ibu', value: student.identity.pekerjaanIbu, indent: true },
-    { label: '10.  Alamat Orang Tua/Wali', value: '' },
-    { label: 'Nama Jalan/Desa', value: student.identity.jalanDesa, indent: true },
-    { label: 'Kecamatan', value: student.identity.kecamatan, indent: true },
-    { label: 'Kabupaten/Kota', value: student.identity.kabupatenKota, indent: true },
-    { label: 'Provinsi', value: student.identity.provinsi, indent: true },
-    { label: 'Kode Pos', value: student.identity.kodePos, indent: true },
+  const identityRowsData: Array<{ num: string; label: string; value: string; isGroup?: boolean }> = [
+    { num: '1.', label: 'Nama Anak', value: student.identity.namaAnak },
+    { num: '', label: 'Nama Panggilan', value: student.identity.namaPanggilan },
+    { num: '2.', label: 'NIK', value: student.identity.nik },
+    { num: '3.', label: 'NISN/NIS', value: student.identity.nisn || '-' },
+    { num: '4.', label: 'Jenis Kelamin', value: student.identity.jenisKelamin },
+    { num: '5.', label: 'Tempat, Tanggal Lahir', value: student.identity.tempatTanggalLahir },
+    { num: '6.', label: 'Agama', value: student.identity.agama },
+    { num: '7.', label: 'Anak ke', value: student.identity.anakKe },
+    { num: '8.', label: 'Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Nama Ayah', value: student.identity.namaAyah },
+    { num: '', label: 'Nama Ibu', value: student.identity.namaIbu },
+    { num: '', label: 'Nomor HP', value: student.identity.nomorHp },
+    { num: '9.', label: 'Pekerjaan Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Ayah', value: student.identity.pekerjaanAyah },
+    { num: '', label: 'Ibu', value: student.identity.pekerjaanIbu },
+    { num: '10.', label: 'Alamat Orang Tua/Wali', value: '', isGroup: true },
+    { num: '', label: 'Nama Jalan/Desa', value: student.identity.jalanDesa },
+    { num: '', label: 'Kecamatan', value: student.identity.kecamatan },
+    { num: '', label: 'Kabupaten/Kota', value: student.identity.kabupatenKota },
+    { num: '', label: 'Provinsi', value: student.identity.provinsi },
+    { num: '', label: 'Kode Pos', value: student.identity.kodePos },
   ];
 
-  const col1W = mmToTwips(56);
-  const col2W = mmToTwips(6);
-  const col3W = contentWidthTwips - col1W - col2W;
+  const colNumW = mmToTwips(8);
+  const colLabelW = mmToTwips(48);
+  const colColonW = mmToTwips(6);
+  const colValueW = contentWidthTwips - colNumW - colLabelW - colColonW;
 
   const identityTable = new Table({
     width: { size: contentWidthTwips, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     borders: NO_BORDERS,
     rows: identityRowsData.map((row) => {
-      const isGroupHeader = row.value === '' && !row.indent && /^[89]|^10/.test(row.label);
       return new TableRow({
         children: [
           new TableCell({
-            width: { size: col1W, type: WidthType.DXA },
+            width: { size: colNumW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 35, bottom: 35, left: row.indent ? mmToTwips(8) : 60, right: 40 },
+            margins: { top: 35, bottom: 35, left: 0, right: 20 },
+            children: [
+              new Paragraph({
+                spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+                children: [
+                  new TextRun({
+                    text: row.num,
+                    font: bodyFont,
+                    size: isNarrow ? 23 : 25,
+                    color: '1E1E1E',
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: colLabelW, type: WidthType.DXA },
+            borders: NO_BORDERS,
+            margins: { top: 35, bottom: 35, left: 0, right: 40 },
             children: [
               new Paragraph({
                 spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
@@ -369,7 +387,7 @@ export async function exportRaportToDocx(
             ],
           }),
           new TableCell({
-            width: { size: col2W, type: WidthType.DXA },
+            width: { size: colColonW, type: WidthType.DXA },
             borders: NO_BORDERS,
             margins: { top: 35, bottom: 35, left: 20, right: 20 },
             children: [
@@ -378,7 +396,7 @@ export async function exportRaportToDocx(
                 spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
-                    text: isGroupHeader ? '' : ':',
+                    text: row.isGroup ? '' : ':',
                     font: bodyFont,
                     size: isNarrow ? 23 : 25,
                     color: '1E1E1E',
@@ -388,7 +406,7 @@ export async function exportRaportToDocx(
             ],
           }),
           new TableCell({
-            width: { size: col3W, type: WidthType.DXA },
+            width: { size: colValueW, type: WidthType.DXA },
             borders: NO_BORDERS,
             margins: { top: 35, bottom: 35, left: 40, right: 40 },
             children: [
@@ -396,7 +414,7 @@ export async function exportRaportToDocx(
                 spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
-                    text: isGroupHeader ? '' : row.value || '-',
+                    text: row.isGroup ? '' : row.value || '-',
                     font: bodyFont,
                     size: isNarrow ? 23 : 25,
                     color: '1E1E1E',
