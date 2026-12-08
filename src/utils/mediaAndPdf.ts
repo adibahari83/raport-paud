@@ -74,6 +74,51 @@ export function resizeImageToSlot(
   });
 }
 
+export function resizeImagePreserveAspect(
+  file: File,
+  maxDim = 960,
+  quality = 0.88,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('File harus berupa gambar (JPG, PNG, atau WebP).'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak dapat dimuat.'));
+      img.onload = () => {
+        const srcW = Math.max(1, img.naturalWidth || img.width);
+        const srcH = Math.max(1, img.naturalHeight || img.height);
+        const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+        const outW = Math.max(1, Math.round(srcW * scale));
+        const outH = Math.max(1, Math.round(srcH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas tidak tersedia di browser.'));
+          return;
+        }
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, outW, outH);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function compressImageFile(file: File, maxDim = 1024, quality = 0.84): Promise<string> {
   return resizeImageToSlot(file, maxDim, Math.round(maxDim * 0.75), 'contain', quality);
 }

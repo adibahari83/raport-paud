@@ -1,5 +1,6 @@
 export type PaperSize = 'F4';
 export type FontPreset = 'template' | 'arial-narrow';
+export type PhotoFitMode = 'contain' | 'cover';
 
 export interface MarginConfig {
   top: number; // mm
@@ -14,6 +15,11 @@ export interface PageSettings {
   showBorder: boolean;
   showDecorations: boolean;
   fontPreset: FontPreset;
+  fontSizeDeltaPt?: number;
+  lineHeightScale?: number;
+  sectionSpacingScale?: number;
+  photoHeightMm?: number;
+  photoFitMode?: PhotoFitMode;
 }
 
 export interface SchoolProfile {
@@ -146,6 +152,11 @@ export const DEFAULT_PAGE_SETTINGS: PageSettings = {
   showBorder: true,
   showDecorations: false,
   fontPreset: 'template',
+  fontSizeDeltaPt: 0,
+  lineHeightScale: 1.42,
+  sectionSpacingScale: 1.0,
+  photoHeightMm: 35,
+  photoFitMode: 'contain',
 };
 
 export function createSampleRaportData(): RaportStudentRecord {

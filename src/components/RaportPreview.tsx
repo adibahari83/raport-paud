@@ -17,7 +17,9 @@ interface RaportPreviewProps {
 
 const PhotoSlotGrid: React.FC<{
   photos: string[];
-}> = ({ photos }) => {
+  heightMm: number;
+  fitMode: 'contain' | 'cover';
+}> = ({ photos, heightMm, fitMode }) => {
   if (photos.length === 0) {
     return null;
   }
@@ -28,12 +30,12 @@ const PhotoSlotGrid: React.FC<{
         <div
           key={idx}
           className="overflow-hidden bg-white flex items-center justify-center"
-          style={{ height: '29mm' }}
+          style={{ height: `${heightMm}mm` }}
         >
           <img
             src={src}
             alt={`Dokumentasi kegiatan ${idx + 1}`}
-            className="w-full h-full object-cover"
+            className={`w-full h-full ${fitMode === 'cover' ? 'object-cover' : 'object-contain'}`}
             referrerPolicy="no-referrer"
           />
         </div>
@@ -51,6 +53,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
 }) => {
   const dims = PAPER_DIMENSIONS_MM.F4;
   const { margins, showBorder, showDecorations, fontPreset } = pageSettings;
+  const fontDelta = pageSettings.fontSizeDeltaPt ?? 0;
+  const lineHeight = pageSettings.lineHeightScale ?? 1.42;
+  const spacingScale = pageSettings.sectionSpacingScale ?? 1.0;
+  const photoHeightMm = pageSettings.photoHeightMm ?? 35;
+  const photoFitMode = pageSettings.photoFitMode ?? 'contain';
 
   const isNarrow = fontPreset === 'arial-narrow';
   const bodyFontCls = isNarrow ? 'font-raport-arial-narrow' : 'font-raport-oregano';
@@ -151,7 +158,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       );
     }
     return blocks.map((para, i) => (
-      <p key={i} className={i > 0 ? 'mt-2' : ''}>
+      <p
+        key={i}
+        className="whitespace-pre-line"
+        style={i > 0 ? { marginTop: `${Math.round(8 * spacingScale)}px` } : undefined}
+      >
         {para}
       </p>
     ));
@@ -165,7 +176,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
         <div className="flex flex-col px-2">
           <h1
             className={`text-center font-bold tracking-wide text-[#C25E1A] ${headingFontCls}`}
-            style={{ fontSize: '15pt', marginBottom: '7mm' }}
+            style={{ fontSize: `${(15 + fontDelta * 0.4).toFixed(1)}pt`, marginBottom: '7mm' }}
           >
             DATA DIRI ANAK
           </h1>
@@ -173,13 +184,17 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           <div
             className={`${bodyFontCls} text-[#1E1E1E]`}
             style={{
-              fontSize: isNarrow ? '11.5pt' : '12.5pt',
-              lineHeight: '1.52',
+              fontSize: `${((isNarrow ? 11.5 : 12.5) + fontDelta * 0.85).toFixed(1)}pt`,
+              lineHeight: String(Math.max(1.3, Number((lineHeight + 0.08).toFixed(2)))),
               letterSpacing: '0.01em',
             }}
           >
             {identityRows.map((row, idx) => (
-              <div key={idx} className="flex items-baseline" style={{ marginBottom: '1.2mm' }}>
+              <div
+                key={idx}
+                className="flex items-baseline"
+                style={{ marginBottom: `${(1.2 * spacingScale).toFixed(2)}mm` }}
+              >
                 <div className="shrink-0" style={{ width: '8mm' }}>
                   {row.num}
                 </div>
@@ -197,7 +212,10 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           </div>
 
           {/* Foto 3x4 & Tanda Tangan Kepala Sekolah */}
-          <div className="flex items-start justify-end gap-10 pr-2" style={{ marginTop: '12mm' }}>
+          <div
+            className="flex items-start justify-end gap-10 pr-2"
+            style={{ marginTop: `${(12 * spacingScale).toFixed(1)}mm` }}
+          >
             <div
               className="border border-slate-700 bg-white flex items-center justify-center overflow-hidden shrink-0"
               style={{ width: '32mm', height: '42mm' }}
@@ -371,11 +389,14 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           {/* Tabel Nilai Agama dan Budi Pekerti */}
           <div
             className="flex flex-col border border-[#BA9048] bg-[#FAF4E8]"
-            style={{ marginTop: '3.5mm' }}
+            style={{ marginTop: `${(3.5 * spacingScale).toFixed(1)}mm` }}
           >
             <div
               className={`bg-[#BA9048] text-white text-center ${boxTitleFontCls} py-1`}
-              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 12 : 13) + fontDelta * 0.45).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Nilai Agama dan Budi Pekerti
             </div>
@@ -387,7 +408,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                     className="text-center font-bold py-1 px-2 border-r border-[#D6BA82]"
                     style={{
                       width: '34%',
-                      fontSize: isNarrow ? '10.2pt' : '10.8pt',
+                      fontSize: `${((isNarrow ? 10.2 : 10.8) + fontDelta * 0.75).toFixed(1)}pt`,
                       letterSpacing: '0.01em',
                     }}
                   >
@@ -396,7 +417,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                   <th
                     className="text-center font-bold py-1 px-2"
                     style={{
-                      fontSize: isNarrow ? '10.2pt' : '10.8pt',
+                      fontSize: `${((isNarrow ? 10.2 : 10.8) + fontDelta * 0.75).toFixed(1)}pt`,
                       letterSpacing: '0.01em',
                     }}
                   >
@@ -411,20 +432,24 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                     className={`${idx < student.nilaiAgamaAspects.length - 1 ? 'border-b border-[#E7D3AA] ' : ''}${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
                   >
                     <td
-                      className={`align-middle ${bodyFontCls} font-bold px-2.5 py-1 border-r border-[#E7D3AA]`}
+                      className={`align-middle ${bodyFontCls} font-bold px-2.5 border-r border-[#E7D3AA]`}
                       style={{
-                        fontSize: isNarrow ? '10pt' : '10.6pt',
-                        lineHeight: '1.3',
+                        fontSize: `${((isNarrow ? 10 : 10.6) + fontDelta * 0.85).toFixed(1)}pt`,
+                        lineHeight: String(Number(lineHeight.toFixed(2))),
+                        paddingTop: `${Math.round(4 * spacingScale)}px`,
+                        paddingBottom: `${Math.round(4 * spacingScale)}px`,
                         letterSpacing: '0.01em',
                       }}
                     >
                       {item.aspek}
                     </td>
                     <td
-                      className={`align-middle ${bodyFontCls} px-2.5 py-1 whitespace-pre-line`}
+                      className={`align-middle ${bodyFontCls} px-2.5 whitespace-pre-line`}
                       style={{
-                        fontSize: isNarrow ? '10pt' : '10.6pt',
-                        lineHeight: '1.32',
+                        fontSize: `${((isNarrow ? 10 : 10.6) + fontDelta * 0.85).toFixed(1)}pt`,
+                        lineHeight: String(Number(lineHeight.toFixed(2))),
+                        paddingTop: `${Math.round(4 * spacingScale)}px`,
+                        paddingBottom: `${Math.round(4 * spacingScale)}px`,
                         letterSpacing: '0.01em',
                       }}
                     >
@@ -439,7 +464,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
 
             {student.nilaiAgamaPhotos.length > 0 && (
               <div className="px-3 py-2.5 bg-white border-t border-[#BA9048]">
-                <PhotoSlotGrid photos={student.nilaiAgamaPhotos} />
+                <PhotoSlotGrid
+                  photos={student.nilaiAgamaPhotos}
+                  heightMm={photoHeightMm}
+                  fitMode={photoFitMode}
+                />
               </div>
             )}
           </div>
@@ -449,20 +478,25 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       {/* HALAMAN 3: JATI DIRI + DASAR-DASAR LITERASI, MATEMATIKA, SAINS, REKAYASA, TEKNOLOGI, DAN SENI */}
       {renderPageShell(
         2,
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col" style={{ gap: `${(3.8 * spacingScale).toFixed(1)}mm` }}>
           {/* Box 1: Jati Diri */}
           <div className="flex flex-col border border-[#5B3A70] bg-[#EDE6F2] overflow-hidden">
             <div
               className={`bg-[#5B3A70] text-white text-center ${boxTitleFontCls} py-1`}
-              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 12 : 13) + fontDelta * 0.45).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Jati Diri
             </div>
             <div
-              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              className={`px-3.5 ${bodyFontCls} text-[#1E1E1E]`}
               style={{
-                fontSize: isNarrow ? '10.4pt' : '11pt',
-                lineHeight: '1.4',
+                fontSize: `${((isNarrow ? 10.4 : 11) + fontDelta).toFixed(1)}pt`,
+                lineHeight: String(Number(lineHeight.toFixed(2))),
+                paddingTop: `${Math.round(8 * spacingScale)}px`,
+                paddingBottom: `${Math.round(8 * spacingScale)}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -470,7 +504,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </div>
             {student.jatiDiriPhotos.length > 0 && (
               <div className="px-3 py-2.5 bg-white border-t border-[#5B3A70]">
-                <PhotoSlotGrid photos={student.jatiDiriPhotos} />
+                <PhotoSlotGrid
+                  photos={student.jatiDiriPhotos}
+                  heightMm={photoHeightMm}
+                  fitMode={photoFitMode}
+                />
               </div>
             )}
           </div>
@@ -479,15 +517,20 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           <div className="flex flex-col border border-[#23748C] bg-[#DCEFF4] overflow-hidden">
             <div
               className={`bg-[#23748C] text-white text-center ${boxTitleFontCls} py-1 px-2`}
-              style={{ fontSize: isNarrow ? '11.6pt' : '12.6pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 11.6 : 12.6) + fontDelta * 0.4).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni
             </div>
             <div
-              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              className={`px-3.5 ${bodyFontCls} text-[#1E1E1E]`}
               style={{
-                fontSize: isNarrow ? '10.4pt' : '11pt',
-                lineHeight: '1.4',
+                fontSize: `${((isNarrow ? 10.4 : 11) + fontDelta).toFixed(1)}pt`,
+                lineHeight: String(Number(lineHeight.toFixed(2))),
+                paddingTop: `${Math.round(8 * spacingScale)}px`,
+                paddingBottom: `${Math.round(8 * spacingScale)}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -495,7 +538,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </div>
             {student.literasiSainsPhotos.length > 0 && (
               <div className="px-3 py-2.5 bg-white border-t border-[#23748C]">
-                <PhotoSlotGrid photos={student.literasiSainsPhotos} />
+                <PhotoSlotGrid
+                  photos={student.literasiSainsPhotos}
+                  heightMm={photoHeightMm}
+                  fitMode={photoFitMode}
+                />
               </div>
             )}
           </div>
@@ -505,20 +552,25 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       {/* HALAMAN 4: KOKURIKULER + REFLEKSI ORANG TUA/WALI */}
       {renderPageShell(
         3,
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col" style={{ gap: `${(4.2 * spacingScale).toFixed(1)}mm` }}>
           {/* Kokurikuler */}
           <div className="flex flex-col border border-[#8E2430] bg-[#F6DEE0] overflow-hidden">
             <div
               className={`bg-[#8E2430] text-white text-center ${boxTitleFontCls} py-1 px-2`}
-              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 12 : 13) + fontDelta * 0.45).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               {student.kokurikulerTitle || 'Kokurikuler'}
             </div>
             <div
-              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              className={`px-3.5 ${bodyFontCls} text-[#1E1E1E]`}
               style={{
-                fontSize: isNarrow ? '10.5pt' : '11.2pt',
-                lineHeight: '1.42',
+                fontSize: `${((isNarrow ? 10.5 : 11.2) + fontDelta).toFixed(1)}pt`,
+                lineHeight: String(Number(lineHeight.toFixed(2))),
+                paddingTop: `${Math.round(8 * spacingScale)}px`,
+                paddingBottom: `${Math.round(8 * spacingScale)}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -526,7 +578,11 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </div>
             {student.kokurikulerPhotos.length > 0 && (
               <div className="px-3 py-2.5 bg-white border-t border-[#8E2430]">
-                <PhotoSlotGrid photos={student.kokurikulerPhotos} />
+                <PhotoSlotGrid
+                  photos={student.kokurikulerPhotos}
+                  heightMm={photoHeightMm}
+                  fitMode={photoFitMode}
+                />
               </div>
             )}
           </div>
@@ -535,15 +591,18 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           <div className="flex flex-col border border-[#E67E22] bg-[#FCE8D5] overflow-hidden">
             <div
               className={`bg-[#E67E22] text-white text-center ${boxTitleFontCls} py-1`}
-              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 12 : 13) + fontDelta * 0.45).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Refleksi Orang Tua/Wali
             </div>
             <div
               className={`flex flex-col divide-y divide-[#F0BE90] ${bodyFontCls} text-[#1E1E1E]`}
               style={{
-                fontSize: isNarrow ? '10.4pt' : '11pt',
-                lineHeight: '1.38',
+                fontSize: `${((isNarrow ? 10.4 : 11) + fontDelta * 0.85).toFixed(1)}pt`,
+                lineHeight: String(Number(lineHeight.toFixed(2))),
                 letterSpacing: '0.01em',
               }}
             >
@@ -557,7 +616,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                   <div
                     key={idx}
                     className="px-3.5 py-2.5 flex flex-col justify-start"
-                    style={{ minHeight: '34mm' }}
+                    style={{ minHeight: `${Math.round(34 * Math.max(0.85, spacingScale))}mm` }}
                   >
                     <div className="flex gap-2">
                       <span className={`shrink-0 ${headingFontCls} font-bold text-[10pt]`}>
@@ -587,15 +646,20 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           <div className="border border-[#4F7932] bg-[#D6E8CE] overflow-hidden">
             <div
               className={`bg-[#4F7932] text-white text-center ${boxTitleFontCls} py-1`}
-              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 12 : 13) + fontDelta * 0.45).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Informasi Mengenai Perkembangan Anak
             </div>
             <div
-              className={`px-3.5 py-2.5 ${bodyFontCls} text-[#1E1E1E]`}
+              className={`px-3.5 ${bodyFontCls} text-[#1E1E1E]`}
               style={{
-                fontSize: isNarrow ? '10.6pt' : '11.3pt',
-                lineHeight: '1.45',
+                fontSize: `${((isNarrow ? 10.6 : 11.3) + fontDelta).toFixed(1)}pt`,
+                lineHeight: String(Number(lineHeight.toFixed(2))),
+                paddingTop: `${Math.round(10 * spacingScale)}px`,
+                paddingBottom: `${Math.round(10 * spacingScale)}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -606,11 +670,14 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           {/* Ketidakhadiran */}
           <div
             className="border border-[#8D877E] bg-white overflow-hidden"
-            style={{ marginTop: '8mm' }}
+            style={{ marginTop: `${(8 * spacingScale).toFixed(1)}mm` }}
           >
             <div
               className={`bg-[#8D877E] text-white text-center ${boxTitleFontCls} py-1`}
-              style={{ fontSize: isNarrow ? '11.8pt' : '12.5pt', letterSpacing: '0.015em' }}
+              style={{
+                fontSize: `${((isNarrow ? 11.8 : 12.5) + fontDelta * 0.4).toFixed(1)}pt`,
+                letterSpacing: '0.015em',
+              }}
             >
               Ketidakhadiran
             </div>
@@ -626,13 +693,22 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
               </thead>
               <tbody className={bodyFontCls}>
                 <tr>
-                  <td className="px-3 py-1.5 text-[10.8pt]">
+                  <td
+                    className="px-3 py-1.5"
+                    style={{ fontSize: `${(10.8 + fontDelta * 0.6).toFixed(1)}pt` }}
+                  >
                     {student.ketidakhadiran.sakit || '0 Hari'}
                   </td>
-                  <td className="px-3 py-1.5 text-[10.8pt]">
+                  <td
+                    className="px-3 py-1.5"
+                    style={{ fontSize: `${(10.8 + fontDelta * 0.6).toFixed(1)}pt` }}
+                  >
                     {student.ketidakhadiran.izin || '0 Hari'}
                   </td>
-                  <td className="px-3 py-1.5 text-[10.8pt]">
+                  <td
+                    className="px-3 py-1.5"
+                    style={{ fontSize: `${(10.8 + fontDelta * 0.6).toFixed(1)}pt` }}
+                  >
                     {student.ketidakhadiran.tanpaKeterangan || '0 Hari'}
                   </td>
                 </tr>
@@ -644,9 +720,9 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           <div
             className={`px-2 ${bodyFontCls} text-[#1E1E1E]`}
             style={{
-              marginTop: '12mm',
-              fontSize: isNarrow ? '11pt' : '12pt',
-              lineHeight: '1.38',
+              marginTop: `${(12 * spacingScale).toFixed(1)}mm`,
+              fontSize: `${((isNarrow ? 11 : 12) + fontDelta * 0.6).toFixed(1)}pt`,
+              lineHeight: String(Math.max(1.3, Number((lineHeight - 0.02).toFixed(2)))),
             }}
           >
             <div className="flex justify-between items-start">

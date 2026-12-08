@@ -61,6 +61,12 @@ function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
       showBorder: state.pageSettings?.showBorder ?? true,
       showDecorations: alreadyMigratedBg ? Boolean(state.pageSettings?.showDecorations) : false,
       fontPreset: state.pageSettings?.fontPreset ?? 'template',
+      fontSizeDeltaPt: state.pageSettings?.fontSizeDeltaPt ?? DEFAULT_PAGE_SETTINGS.fontSizeDeltaPt,
+      lineHeightScale: state.pageSettings?.lineHeightScale ?? DEFAULT_PAGE_SETTINGS.lineHeightScale,
+      sectionSpacingScale:
+        state.pageSettings?.sectionSpacingScale ?? DEFAULT_PAGE_SETTINGS.sectionSpacingScale,
+      photoHeightMm: state.pageSettings?.photoHeightMm ?? DEFAULT_PAGE_SETTINGS.photoHeightMm,
+      photoFitMode: state.pageSettings?.photoFitMode ?? DEFAULT_PAGE_SETTINGS.photoFitMode,
     },
   };
 }

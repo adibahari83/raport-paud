@@ -241,15 +241,17 @@ function makeParagraphLines(
 async function buildPhotoStripTable(
   photos: string[],
   contentWidthTwips: number,
+  photoHeightMm: number,
+  photoContain: boolean,
 ): Promise<Table | null> {
   if (photos.length === 0) return null;
 
   const colW = Math.floor((contentWidthTwips - 160) / 3);
   const imgBoxW = 186;
-  const imgBoxH = 104;
+  const imgBoxH = Math.max(85, Math.round((photoHeightMm / 49) * imgBoxW));
 
   const loaded = await Promise.all(
-    photos.slice(0, 3).map((src) => loadImageFromDataUrl(src, imgBoxW, imgBoxH, false)),
+    photos.slice(0, 3).map((src) => loadImageFromDataUrl(src, imgBoxW, imgBoxH, photoContain)),
   );
 
   const cells: TableCell[] = [];
@@ -296,6 +298,13 @@ export async function exportRaportToDocx(
 ): Promise<void> {
   const dims = PAPER_DIMENSIONS_MM.F4;
   const { margins, showBorder, fontPreset } = pageSettings;
+  const fontDelta = pageSettings.fontSizeDeltaPt ?? 0;
+  const lineHeight = pageSettings.lineHeightScale ?? 1.42;
+  const spacingScale = pageSettings.sectionSpacingScale ?? 1.0;
+  const photoHeightMm = pageSettings.photoHeightMm ?? 35;
+  const photoContain = (pageSettings.photoFitMode ?? 'contain') === 'contain';
+  const ptToHalfPt = (pt: number) => Math.max(14, Math.round(pt * 2));
+  const lineTwips = Math.round(lineHeight * 240);
 
   const isNarrow = fontPreset === 'arial-narrow';
   const bodyFont = isNarrow ? FONT_ARIAL_NARROW : FONT_OREGANO;
@@ -319,10 +328,10 @@ export async function exportRaportToDocx(
 
   const [agamaPhotosTable, jatiDiriPhotosTable, literasiPhotosTable, kokuPhotosTable] =
     await Promise.all([
-      buildPhotoStripTable(student.nilaiAgamaPhotos, contentWidthTwips),
-      buildPhotoStripTable(student.jatiDiriPhotos, contentWidthTwips),
-      buildPhotoStripTable(student.literasiSainsPhotos, contentWidthTwips),
-      buildPhotoStripTable(student.kokurikulerPhotos, contentWidthTwips),
+      buildPhotoStripTable(student.nilaiAgamaPhotos, contentWidthTwips, photoHeightMm, photoContain),
+      buildPhotoStripTable(student.jatiDiriPhotos, contentWidthTwips, photoHeightMm, photoContain),
+      buildPhotoStripTable(student.literasiSainsPhotos, contentWidthTwips, photoHeightMm, photoContain),
+      buildPhotoStripTable(student.kokurikulerPhotos, contentWidthTwips, photoHeightMm, photoContain),
     ]);
 
   // ---------------- PAGE 1: DATA DIRI ANAK ----------------
@@ -355,6 +364,10 @@ export async function exportRaportToDocx(
   const colColonW = mmToTwips(6);
   const colValueW = contentWidthTwips - colNumW - colLabelW - colColonW;
 
+  const identityRowMarginV = Math.round(35 * spacingScale);
+  const identityHalfPt = ptToHalfPt((isNarrow ? 11.5 : 12.5) + fontDelta * 0.85);
+  const identityLineTwips = Math.round(Math.max(1.3, lineHeight + 0.08) * 240);
+
   const identityTable = new Table({
     width: { size: contentWidthTwips, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
@@ -365,15 +378,15 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: colNumW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 35, bottom: 35, left: 0, right: 20 },
+            margins: { top: identityRowMarginV, bottom: identityRowMarginV, left: 0, right: 20 },
             children: [
               new Paragraph({
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+                spacing: { line: identityLineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
                     text: row.num,
                     font: bodyFont,
-                    size: isNarrow ? 23 : 25,
+                    size: identityHalfPt,
                     color: '1E1E1E',
                   }),
                 ],
@@ -383,15 +396,15 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: colLabelW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 35, bottom: 35, left: 0, right: 40 },
+            margins: { top: identityRowMarginV, bottom: identityRowMarginV, left: 0, right: 40 },
             children: [
               new Paragraph({
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+                spacing: { line: identityLineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
                     text: row.label,
                     font: bodyFont,
-                    size: isNarrow ? 23 : 25,
+                    size: identityHalfPt,
                     color: '1E1E1E',
                   }),
                 ],
@@ -401,16 +414,16 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: colColonW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 35, bottom: 35, left: 20, right: 20 },
+            margins: { top: identityRowMarginV, bottom: identityRowMarginV, left: 20, right: 20 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+                spacing: { line: identityLineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
                     text: row.isGroup ? '' : ':',
                     font: bodyFont,
-                    size: isNarrow ? 23 : 25,
+                    size: identityHalfPt,
                     color: '1E1E1E',
                   }),
                 ],
@@ -420,15 +433,15 @@ export async function exportRaportToDocx(
           new TableCell({
             width: { size: colValueW, type: WidthType.DXA },
             borders: NO_BORDERS,
-            margins: { top: 35, bottom: 35, left: 40, right: 40 },
+            margins: { top: identityRowMarginV, bottom: identityRowMarginV, left: 40, right: 40 },
             children: [
               new Paragraph({
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
+                spacing: { line: identityLineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                 children: [
                   new TextRun({
                     text: row.isGroup ? '' : row.value || '-',
                     font: bodyFont,
-                    size: isNarrow ? 23 : 25,
+                    size: identityHalfPt,
                     color: '1E1E1E',
                   }),
                 ],
@@ -780,7 +793,7 @@ export async function exportRaportToDocx(
                     text: 'Aspek Pembiasaan',
                     font: bodyFont,
                     bold: true,
-                    size: isNarrow ? 20 : 22,
+                    size: ptToHalfPt((isNarrow ? 10.2 : 10.8) + fontDelta * 0.75),
                     color: '1E1E1E',
                   }),
                 ],
@@ -801,7 +814,7 @@ export async function exportRaportToDocx(
                     text: 'Deskripsi Perkembangan Anak',
                     font: bodyFont,
                     bold: true,
-                    size: isNarrow ? 20 : 22,
+                    size: ptToHalfPt((isNarrow ? 10.2 : 10.8) + fontDelta * 0.75),
                     color: '1E1E1E',
                   }),
                 ],
@@ -812,6 +825,8 @@ export async function exportRaportToDocx(
       }),
       ...student.nilaiAgamaAspects.map((item, idx) => {
         const bg = idx % 2 === 1 ? 'F6EBD4' : 'FCF8EE';
+        const agamaCellPadV = Math.round(50 * spacingScale);
+        const agamaBodyHalfPt = ptToHalfPt((isNarrow ? 10 : 10.6) + fontDelta * 0.85);
         return new TableRow({
           children: [
             new TableCell({
@@ -819,16 +834,16 @@ export async function exportRaportToDocx(
               shading: { type: ShadingType.CLEAR, fill: bg, color: 'auto' },
               borders: makeCellBorder('E7D3AA', 4),
               verticalAlign: VerticalAlign.CENTER,
-              margins: { top: 50, bottom: 50, left: 100, right: 100 },
+              margins: { top: agamaCellPadV, bottom: agamaCellPadV, left: 100, right: 100 },
               children: [
                 new Paragraph({
-                  spacing: { line: 265, before: 0, after: 0 },
+                  spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 0 },
                   children: [
                     new TextRun({
                       text: item.aspek,
                       font: bodyFont,
                       bold: true,
-                      size: isNarrow ? 20 : 21,
+                      size: agamaBodyHalfPt,
                       color: '1E1E1E',
                     }),
                   ],
@@ -840,13 +855,13 @@ export async function exportRaportToDocx(
               shading: { type: ShadingType.CLEAR, fill: bg, color: 'auto' },
               borders: makeCellBorder('E7D3AA', 4),
               verticalAlign: VerticalAlign.CENTER,
-              margins: { top: 50, bottom: 50, left: 105, right: 105 },
+              margins: { top: agamaCellPadV, bottom: agamaCellPadV, left: 105, right: 105 },
               children: makeParagraphLines(
                 item.deskripsi || '-',
                 bodyFont,
-                isNarrow ? 20 : 21,
-                270,
-                20,
+                agamaBodyHalfPt,
+                lineTwips,
+                Math.round(25 * spacingScale),
               ),
             }),
           ],
@@ -899,7 +914,7 @@ export async function exportRaportToDocx(
                       text: title,
                       font: bodyFont,
                       bold: isNarrow,
-                      size: isNarrow ? 24 : 26,
+                      size: ptToHalfPt((isNarrow ? 12 : 13) + fontDelta * 0.45),
                       color: 'FFFFFF',
                     }),
                   ],
@@ -914,8 +929,19 @@ export async function exportRaportToDocx(
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: bodyFill, color: 'auto' },
               borders: makeCellBorder(headerColor, 6),
-              margins: { top: 85, bottom: photoTable ? 70 : 100, left: 140, right: 140 },
-              children: makeParagraphLines(description, bodyFont, isNarrow ? 21 : 22, 295, 70),
+              margins: {
+                top: Math.round(90 * spacingScale),
+                bottom: Math.round((photoTable ? 75 : 105) * spacingScale),
+                left: 140,
+                right: 140,
+              },
+              children: makeParagraphLines(
+                description,
+                bodyFont,
+                ptToHalfPt((isNarrow ? 10.5 : 11.1) + fontDelta),
+                lineTwips,
+                Math.round(80 * spacingScale),
+              ),
             }),
           ],
         }),
@@ -965,7 +991,7 @@ export async function exportRaportToDocx(
                     text: 'Refleksi Orang Tua/Wali',
                     font: bodyFont,
                     bold: isNarrow,
-                    size: isNarrow ? 24 : 26,
+                    size: ptToHalfPt((isNarrow ? 12 : 13) + fontDelta * 0.45),
                     color: 'FFFFFF',
                   }),
                 ],
@@ -976,16 +1002,22 @@ export async function exportRaportToDocx(
       }),
       ...refleksiItems.map((item) => {
         const lines = item.q.split('\n');
+        const refleksiHalfPt = ptToHalfPt((isNarrow ? 10.4 : 11) + fontDelta * 0.85);
         return new TableRow({
           children: [
             new TableCell({
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: 'FCE8D5', color: 'auto' },
               borders: makeCellBorder('F0BE90', 4),
-              margins: { top: 90, bottom: item.a ? 120 : 850, left: 140, right: 140 },
+              margins: {
+                top: Math.round(90 * spacingScale),
+                bottom: Math.round((item.a ? 120 : 850) * Math.max(0.85, spacingScale)),
+                left: 140,
+                right: 140,
+              },
               children: [
                 new Paragraph({
-                  spacing: { line: 285, before: 0, after: 20 },
+                  spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 20 },
                   children: [
                     new TextRun({
                       text: `${item.num}  `,
@@ -997,7 +1029,7 @@ export async function exportRaportToDocx(
                     new TextRun({
                       text: lines[0],
                       font: bodyFont,
-                      size: isNarrow ? 21 : 22,
+                      size: refleksiHalfPt,
                       color: '1E1E1E',
                     }),
                   ],
@@ -1006,13 +1038,13 @@ export async function exportRaportToDocx(
                   ? [
                       new Paragraph({
                         indent: { left: 320 },
-                        spacing: { line: 265, before: 0, after: 40 },
+                        spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, before: 0, after: 40 },
                         children: [
                           new TextRun({
                             text: lines[1],
                             font: bodyFont,
                             italics: true,
-                            size: isNarrow ? 20 : 21,
+                            size: Math.max(16, refleksiHalfPt - 1),
                             color: '4A3728',
                           }),
                         ],
@@ -1023,12 +1055,12 @@ export async function exportRaportToDocx(
                   ? [
                       new Paragraph({
                         indent: { left: 320 },
-                        spacing: { line: 285, before: 30, after: 0 },
+                        spacing: { line: lineTwips, lineRule: LineRuleType.AUTO, before: 30, after: 0 },
                         children: [
                           new TextRun({
                             text: item.a,
                             font: bodyFont,
-                            size: isNarrow ? 21 : 22,
+                            size: refleksiHalfPt,
                             color: '1E293B',
                           }),
                         ],
@@ -1267,7 +1299,7 @@ export async function exportRaportToDocx(
             ],
           }),
           identityTable,
-          new Paragraph({ spacing: { before: 420, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(420 * spacingScale), after: 0 }, children: [] }),
           page1FooterTable,
 
           // PAGE 2
@@ -1287,7 +1319,7 @@ export async function exportRaportToDocx(
             ],
           }),
           metaGridTable,
-          new Paragraph({ spacing: { before: 130, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(130 * spacingScale), after: 0 }, children: [] }),
           nilaiAgamaTable,
 
           // PAGE 3
@@ -1299,7 +1331,7 @@ export async function exportRaportToDocx(
             student.jatiDiriDescription,
             jatiDiriPhotosTable,
           ),
-          new Paragraph({ spacing: { before: 180, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(180 * spacingScale), after: 0 }, children: [] }),
           buildSectionBoxTable(
             'Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni',
             '23748C',
@@ -1317,7 +1349,7 @@ export async function exportRaportToDocx(
             student.kokurikulerDescription,
             kokuPhotosTable,
           ),
-          new Paragraph({ spacing: { before: 200, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(200 * spacingScale), after: 0 }, children: [] }),
           refleksiTable,
 
           // PAGE 5
@@ -1329,9 +1361,9 @@ export async function exportRaportToDocx(
             student.informasiPerkembanganDescription,
             null,
           ),
-          new Paragraph({ spacing: { before: 260, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(260 * spacingScale), after: 0 }, children: [] }),
           ketidakhadiranTable,
-          new Paragraph({ spacing: { before: 340, after: 0 }, children: [] }),
+          new Paragraph({ spacing: { before: Math.round(340 * spacingScale), after: 0 }, children: [] }),
           signatureTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,

@@ -1,9 +1,11 @@
 import React from 'react';
 import { Upload, X } from 'lucide-react';
 import {
+  DEFAULT_PAGE_SETTINGS,
   PAPER_DIMENSIONS_MM,
   type FontPreset,
   type PageSettings,
+  type PhotoFitMode,
   type SchoolProfile,
 } from '../types/raport';
 import { resizeImageToSlot } from '../utils/mediaAndPdf';
@@ -255,6 +257,201 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-slate-200 pt-4">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <h3 className="text-sm font-semibold text-slate-900">Ukuran Font &amp; Spasi Tulisan</h3>
+          <button
+            type="button"
+            onClick={() =>
+              onPageSettingsChange({
+                ...pageSettings,
+                fontSizeDeltaPt: DEFAULT_PAGE_SETTINGS.fontSizeDeltaPt,
+                lineHeightScale: DEFAULT_PAGE_SETTINGS.lineHeightScale,
+                sectionSpacingScale: DEFAULT_PAGE_SETTINGS.sectionSpacingScale,
+                photoHeightMm: DEFAULT_PAGE_SETTINGS.photoHeightMm,
+                photoFitMode: DEFAULT_PAGE_SETTINGS.photoFitMode,
+              })
+            }
+            className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            Reset Standar
+          </button>
+        </div>
+
+        {/* Ukuran Font Isi */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-700">Ukuran Font Deskripsi &amp; Isi</span>
+            <span className="font-mono-tabular font-semibold text-amber-800">
+              {(() => {
+                const d = pageSettings.fontSizeDeltaPt ?? 0;
+                const base = (pageSettings.fontPreset || 'template') === 'arial-narrow' ? 10.5 : 11;
+                return `${d >= 0 ? `+${d}` : d} pt (~${(base + d).toFixed(1)} pt)`;
+              })()}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={-1.5}
+            max={4}
+            step={0.5}
+            value={pageSettings.fontSizeDeltaPt ?? 0}
+            onChange={(e) =>
+              onPageSettingsChange({ ...pageSettings, fontSizeDeltaPt: Number(e.target.value) })
+            }
+            className="w-full accent-amber-700 cursor-pointer"
+          />
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { label: 'Standar', val: 0 },
+              { label: '+1 pt', val: 1 },
+              { label: '+2 pt', val: 2 },
+              { label: '+3 pt', val: 3 },
+            ].map((p) => (
+              <button
+                key={p.val}
+                type="button"
+                onClick={() => onPageSettingsChange({ ...pageSettings, fontSizeDeltaPt: p.val })}
+                className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                  (pageSettings.fontSizeDeltaPt ?? 0) === p.val
+                    ? 'border-amber-700 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Spasi Baris Tulisan */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-700">Spasi Antar Baris Tulisan</span>
+            <span className="font-mono-tabular font-semibold text-amber-800">
+              {(pageSettings.lineHeightScale ?? 1.42).toFixed(2)}×
+            </span>
+          </div>
+          <input
+            type="range"
+            min={1.2}
+            max={1.9}
+            step={0.05}
+            value={pageSettings.lineHeightScale ?? 1.42}
+            onChange={(e) =>
+              onPageSettingsChange({ ...pageSettings, lineHeightScale: Number(e.target.value) })
+            }
+            className="w-full accent-amber-700 cursor-pointer"
+          />
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { label: 'Rapat (1.30)', val: 1.3 },
+              { label: 'Standar (1.42)', val: 1.42 },
+              { label: 'Lega (1.60)', val: 1.6 },
+              { label: 'Lebar (1.80)', val: 1.8 },
+            ].map((p) => (
+              <button
+                key={p.val}
+                type="button"
+                onClick={() => onPageSettingsChange({ ...pageSettings, lineHeightScale: p.val })}
+                className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                  Math.abs((pageSettings.lineHeightScale ?? 1.42) - p.val) < 0.03
+                    ? 'border-amber-700 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Jarak Antar Kotak & Paragraf */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-700">Jarak Antar Kotak &amp; Paragraf</span>
+            <span className="font-mono-tabular font-semibold text-amber-800">
+              {(pageSettings.sectionSpacingScale ?? 1.0).toFixed(1)}×
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.8}
+            max={2.0}
+            step={0.1}
+            value={pageSettings.sectionSpacingScale ?? 1.0}
+            onChange={(e) =>
+              onPageSettingsChange({
+                ...pageSettings,
+                sectionSpacingScale: Number(e.target.value),
+              })
+            }
+            className="w-full accent-amber-700 cursor-pointer"
+          />
+          <p className="text-[11px] text-slate-500">
+            Atur agar halaman penuh merata dan tidak menyisakan ruang kosong terlalu lebar di bawah.
+          </p>
+        </div>
+
+        {/* Lampiran Foto Kegiatan */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-200">
+          <div className="text-xs font-medium text-slate-700">Tampilan Lampiran Foto Kegiatan</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                {
+                  id: 'contain' as PhotoFitMode,
+                  title: 'Utuh (Tanpa Terpotong)',
+                  desc: 'Semua bagian foto terlihat penuh',
+                },
+                {
+                  id: 'cover' as PhotoFitMode,
+                  title: 'Penuhi Bingkai',
+                  desc: 'Foto dipotong agar penuh kotak',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = (pageSettings.photoFitMode ?? 'contain') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onPageSettingsChange({ ...pageSettings, photoFitMode: opt.id })}
+                  className={`p-2 text-left rounded-md border transition-colors cursor-pointer ${
+                    active
+                      ? 'border-amber-700 bg-amber-50/70 text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{opt.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700">Tinggi Kotak Lampiran Foto</span>
+              <span className="font-mono-tabular font-semibold text-amber-800">
+                {pageSettings.photoHeightMm ?? 35} mm
+              </span>
+            </div>
+            <input
+              type="range"
+              min={26}
+              max={50}
+              step={1}
+              value={pageSettings.photoHeightMm ?? 35}
+              onChange={(e) =>
+                onPageSettingsChange({ ...pageSettings, photoHeightMm: Number(e.target.value) })
+              }
+              className="w-full accent-amber-700 cursor-pointer"
+            />
           </div>
         </div>
       </section>

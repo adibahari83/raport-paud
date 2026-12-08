@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { resizeImageToSlot } from '../utils/mediaAndPdf';
+import { resizeImagePreserveAspect } from '../utils/mediaAndPdf';
 
 interface PhotoUploaderProps {
   photos: string[];
@@ -29,7 +29,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       const selected = Array.from(files).slice(0, remaining);
       const resized: string[] = [];
       for (const file of selected) {
-        const dataUrl = await resizeImageToSlot(file, 900, 500, 'cover', 0.88);
+        const dataUrl = await resizeImagePreserveAspect(file, 960, 0.88);
         resized.push(dataUrl);
       }
       if (resized.length > 0) {
@@ -65,7 +65,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
             <img
               src={src}
               alt={`Foto ${idx + 1}`}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain bg-white"
               referrerPolicy="no-referrer"
             />
             <button
