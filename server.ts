@@ -112,10 +112,26 @@ async function callWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T
       if (!isRetryable || attempt === maxRetries) {
         throw err;
       }
-      await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
     }
   }
   throw lastErr;
+}
+
+async function generateWithModelFallback(
+  ai: GoogleGenAI,
+  buildParams: (model: string) => Parameters<GoogleGenAI['models']['generateContent']>[0],
+) {
+  try {
+    return await callWithRetry(() => ai.models.generateContent(buildParams('gemini-4-hydrogen')));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isOverloaded = msg.includes('503') || msg.includes('UNAVAILABLE');
+    if (!isOverloaded) {
+      throw err;
+    }
+    return await callWithRetry(() => ai.models.generateContent(buildParams('gemini-3.1-flash-lite')), 1);
+  }
 }
 
 // AI Narrative Generator endpoint using @google/genai
@@ -228,30 +244,28 @@ ${aspects.map((a, idx) => `${idx + 1}. ${a}`).join('\n')}
 
 Kembalikan JSON sesuai skema dengan array "descriptions" berisi ${aspects.length} string yang urutannya sama persis dengan daftar aspek di atas.`;
 
-      const response = await callWithRetry(() =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: {
-            parts: [...imageParts, { text: promptText }],
-          },
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                descriptions: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: `Daftar tepat ${aspects.length} deskripsi perkembangan anak sesuai urutan aspek pembiasaan.`,
-                },
+      const response = await generateWithModelFallback(ai, (model) => ({
+        model,
+        contents: {
+          parts: [...imageParts, { text: promptText }],
+        },
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              descriptions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: `Daftar tepat ${aspects.length} deskripsi perkembangan anak sesuai urutan aspek pembiasaan.`,
               },
-              required: ['descriptions'],
             },
+            required: ['descriptions'],
           },
-        }),
-      );
+        },
+      }));
 
       const rawJson = (response.text ?? '')
         .trim()
@@ -309,18 +323,16 @@ Konteks capaian sebelumnya:
 Format: Tulis 1 paragraf ringkasan menyeluruh (5-6 kalimat, sekitar 75-100 kata) yang merangkum kekuatan utama ${nickname}, aspek yang masih terus didampingi dengan hangat, serta kesiapan melanjutkan tahap perkembangan berikutnya bersama dukungan guru dan orang tua.`;
     }
 
-    const response = await callWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [...imageParts, { text: sectionPrompt }],
-        },
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      }),
-    );
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
+      contents: {
+        parts: [...imageParts, { text: sectionPrompt }],
+      },
+      config: {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    }));
 
     const generatedText = (response.text ?? '').trim();
     if (!generatedText) {
@@ -343,6 +355,12 @@ Format: Tulis 1 paragraf ringkasan menyeluruh (5-6 kalimat, sekitar 75-100 kata)
     if (rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
       res.status(429).json({
         error: 'Kuota API Gemini sedang penuh (429). Tunggu beberapa saat lalu coba lagi.',
+      });
+      return;
+    }
+    if (rawMsg.includes('503') || rawMsg.includes('UNAVAILABLE')) {
+      res.status(503).json({
+        error: 'Server AI Gemini sedang sibuk sementara (503). Tunggu beberapa detik lalu klik ulang.',
       });
       return;
     }
@@ -380,33 +398,31 @@ app.post('/api/ai/suggest-nickname', async (req: Request, res: Response) => {
   });
 
   try {
-    const response = await callWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Berikan 3 saran nama panggilan anak TK/PAUD di Indonesia yang singkat, hangat, sopan, dan umum dipakai sehari-hari dari nama lengkap berikut:
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
+      contents: `Berikan 3 saran nama panggilan anak TK/PAUD di Indonesia yang singkat, hangat, sopan, dan umum dipakai sehari-hari dari nama lengkap berikut:
 Nama Lengkap: ${fullName}
 Jenis Kelamin: ${gender || '-'}
 
 Aturan:
 - Masing-masing saran maksimal 1 kata (huruf kapital di awal saja, misal: Azza, Zainab, Zai atau Arka, Raka, Tama).
 - Urutkan dari yang paling natural dan paling sering dipakai untuk anak di Indonesia.`,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              suggestions: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: '3 saran nama panggilan singkat (1 kata per item).',
-              },
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            suggestions: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: '3 saran nama panggilan singkat (1 kata per item).',
             },
-            required: ['suggestions'],
           },
+          required: ['suggestions'],
         },
-      }),
-    );
+      },
+    }));
 
     const rawJson = (response.text ?? '')
       .trim()
@@ -430,6 +446,11 @@ Aturan:
   }
 });
 
+// Ensure unmatched API routes return structured JSON 404
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'Endpoint API tidak ditemukan di server.' });
+});
+
 async function startServer() {
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
@@ -444,7 +465,7 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir, { maxAge: '1d' }));
-    app.get('/{*splat}', (_req: Request, res: Response) => {
+    app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

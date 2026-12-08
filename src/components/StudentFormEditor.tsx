@@ -80,6 +80,11 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     try {
       return rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
     } catch {
+      if (res.status === 404) {
+        throw new Error(
+          'Endpoint backend AI (/api/ai) tidak ditemukan (404). Jika Anda membuka Shared App URL atau hosting statis, pastikan menjalankan server full-stack (npm start) atau buka melalui Development App URL.',
+        );
+      }
       if (!res.ok) {
         throw new Error(`Server mengembalikan status ${res.status}. Pastikan server berjalan dan kunci API Gemini aktif.`);
       }
