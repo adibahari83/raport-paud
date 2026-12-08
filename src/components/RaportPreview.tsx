@@ -382,14 +382,24 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
 
             <table className="w-full border-collapse">
               <thead>
-                <tr className={`bg-[#F2DFB8] border-b border-[#D6BA82] text-[#1E1E1E] ${headingFontCls}`}>
+                <tr className={`bg-[#F2DFB8] border-b border-[#D6BA82] text-[#1E1E1E] ${bodyFontCls}`}>
                   <th
                     className="text-center font-bold py-1 px-2 border-r border-[#D6BA82]"
-                    style={{ width: '34%', fontSize: '9.8pt' }}
+                    style={{
+                      width: '34%',
+                      fontSize: isNarrow ? '10.2pt' : '10.8pt',
+                      letterSpacing: '0.01em',
+                    }}
                   >
                     Aspek Pembiasaan
                   </th>
-                  <th className="text-center font-bold py-1 px-2" style={{ fontSize: '9.8pt' }}>
+                  <th
+                    className="text-center font-bold py-1 px-2"
+                    style={{
+                      fontSize: isNarrow ? '10.2pt' : '10.8pt',
+                      letterSpacing: '0.01em',
+                    }}
+                  >
                     Deskripsi Perkembangan Anak
                   </th>
                 </tr>
@@ -401,16 +411,20 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                     className={`${idx < student.nilaiAgamaAspects.length - 1 ? 'border-b border-[#E7D3AA] ' : ''}${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
                   >
                     <td
-                      className={`align-middle ${headingFontCls} font-bold px-2.5 py-1 border-r border-[#E7D3AA]`}
-                      style={{ fontSize: '9.5pt', lineHeight: '1.26' }}
+                      className={`align-middle ${bodyFontCls} font-bold px-2.5 py-1 border-r border-[#E7D3AA]`}
+                      style={{
+                        fontSize: isNarrow ? '10pt' : '10.6pt',
+                        lineHeight: '1.3',
+                        letterSpacing: '0.01em',
+                      }}
                     >
                       {item.aspek}
                     </td>
                     <td
-                      className={`align-middle ${bodyFontCls} px-2.5 py-1`}
+                      className={`align-middle ${bodyFontCls} px-2.5 py-1 whitespace-pre-line`}
                       style={{
-                        fontSize: isNarrow ? '9.8pt' : '10.3pt',
-                        lineHeight: '1.3',
+                        fontSize: isNarrow ? '10pt' : '10.6pt',
+                        lineHeight: '1.32',
                         letterSpacing: '0.01em',
                       }}
                     >

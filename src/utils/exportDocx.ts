@@ -18,6 +18,7 @@ import {
   WidthType,
 } from 'docx';
 import {
+  DEFAULT_SCHOOL_LOGO_URL,
   PAPER_DIMENSIONS_MM,
   type PageSettings,
   type RaportStudentRecord,
@@ -47,12 +48,21 @@ function loadImageFromDataUrl(
   contain = false,
 ): Promise<LoadedImage | null> {
   return new Promise((resolve) => {
-    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+    if (
+      !dataUrl ||
+      (!dataUrl.startsWith('data:image/') &&
+        !dataUrl.startsWith('/') &&
+        !dataUrl.startsWith('http://') &&
+        !dataUrl.startsWith('https://'))
+    ) {
       resolve(null);
       return;
     }
 
     const img = new Image();
+    if (dataUrl.startsWith('http://') || dataUrl.startsWith('https://')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
@@ -299,11 +309,13 @@ export async function exportRaportToDocx(
   const contentWidthTwips =
     mmToTwips(dims.width) - marginLeftTwips - marginRightTwips;
 
-  const logoSource = school.logoDataUrl || renderDefaultEmblemDataUrl();
-  const [logoImg, passportImg] = await Promise.all([
+  const logoSource = school.logoDataUrl || DEFAULT_SCHOOL_LOGO_URL;
+  const [primaryLogoImg, passportImg] = await Promise.all([
     loadImageFromDataUrl(logoSource, 76, 76, true),
     loadImageFromDataUrl(student.identity.fotoSiswa, 115, 150, false),
   ]);
+  const logoImg =
+    primaryLogoImg || (await loadImageFromDataUrl(renderDefaultEmblemDataUrl(), 76, 76, true));
 
   const [agamaPhotosTable, jatiDiriPhotosTable, literasiPhotosTable, kokuPhotosTable] =
     await Promise.all([
@@ -766,9 +778,9 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Aspek Pembiasaan',
-                    font: headingFont,
+                    font: bodyFont,
                     bold: true,
-                    size: 20,
+                    size: isNarrow ? 20 : 22,
                     color: '1E1E1E',
                   }),
                 ],
@@ -787,9 +799,9 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Deskripsi Perkembangan Anak',
-                    font: headingFont,
+                    font: bodyFont,
                     bold: true,
-                    size: 20,
+                    size: isNarrow ? 20 : 22,
                     color: '1E1E1E',
                   }),
                 ],
@@ -810,13 +822,13 @@ export async function exportRaportToDocx(
               margins: { top: 50, bottom: 50, left: 100, right: 100 },
               children: [
                 new Paragraph({
-                  spacing: { line: 260, before: 0, after: 0 },
+                  spacing: { line: 265, before: 0, after: 0 },
                   children: [
                     new TextRun({
                       text: item.aspek,
-                      font: headingFont,
+                      font: bodyFont,
                       bold: true,
-                      size: 19,
+                      size: isNarrow ? 20 : 21,
                       color: '1E1E1E',
                     }),
                   ],
@@ -829,19 +841,13 @@ export async function exportRaportToDocx(
               borders: makeCellBorder('E7D3AA', 4),
               verticalAlign: VerticalAlign.CENTER,
               margins: { top: 50, bottom: 50, left: 105, right: 105 },
-              children: [
-                new Paragraph({
-                  spacing: { line: 270, before: 0, after: 0 },
-                  children: [
-                    new TextRun({
-                      text: item.deskripsi || '-',
-                      font: bodyFont,
-                      size: isNarrow ? 20 : 21,
-                      color: '1E1E1E',
-                    }),
-                  ],
-                }),
-              ],
+              children: makeParagraphLines(
+                item.deskripsi || '-',
+                bodyFont,
+                isNarrow ? 20 : 21,
+                270,
+                20,
+              ),
             }),
           ],
         });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { DEFAULT_SCHOOL_LOGO_URL } from '../types/raport';
 
 interface PageFrameDecorationsProps {
   showBorder: boolean;
@@ -161,22 +162,11 @@ export const PageFrameDecorations: React.FC<PageFrameDecorationsProps> = ({
 
 export const DefaultSchoolEmblem: React.FC<{ schoolName?: string }> = ({ schoolName }) => {
   return (
-    <svg viewBox="0 0 120 120" className="w-full h-full" aria-label={schoolName || 'Logo Sekolah'}>
-      <defs>
-        <linearGradient id="emblemGreen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#166534" />
-          <stop offset="100%" stopColor="#15803D" />
-        </linearGradient>
-      </defs>
-      <circle cx="60" cy="60" r="56" fill="url(#emblemGreen)" stroke="#E5E7EB" strokeWidth="3" />
-      <circle cx="60" cy="60" r="46" fill="none" stroke="#FDE047" strokeWidth="1.5" strokeDasharray="3 2" />
-      <circle cx="60" cy="60" r="36" fill="#FFFFFF" />
-      {/* Open book & sprout motif */}
-      <path d="M36,68 Q48,60 60,68 Q72,60 84,68 L84,78 Q72,70 60,78 Q48,70 36,78 Z" fill="#15803D" />
-      <path d="M60,65 L60,42" stroke="#166534" strokeWidth="3" strokeLinecap="round" />
-      <path d="M60,52 C48,48 44,36 52,32 C58,34 60,44 60,52 Z" fill="#84CC16" />
-      <path d="M60,48 C72,44 76,32 68,28 C62,30 60,40 60,48 Z" fill="#22C55E" />
-      <circle cx="60" cy="24" r="4" fill="#FACC15" />
-    </svg>
+    <img
+      src={DEFAULT_SCHOOL_LOGO_URL}
+      alt={schoolName ? `Logo ${schoolName}` : 'Logo Sekolah'}
+      className="w-full h-full object-contain rounded-full"
+      referrerPolicy="no-referrer"
+    />
   );
 };

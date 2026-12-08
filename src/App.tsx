@@ -296,7 +296,9 @@ export default function App() {
     setExcelNotice(null);
     try {
       downloadExcelTemplate();
-      setExcelNotice('Template Excel berhasil diunduh. Isi data mulai baris ke-2 lalu klik Impor Excel.');
+      setExcelNotice(
+        'Template Excel lengkap (identitas siswa & seluruh deskripsi penilaian) berhasil diunduh. Isi mulai baris ke-2 lalu klik Impor.',
+      );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat template Excel.');
     }
@@ -307,7 +309,9 @@ export default function App() {
     setExcelNotice(null);
     try {
       exportStudentsToExcel(workspace.students);
-      setExcelNotice(`Berhasil mengekspor ${workspace.students.length} data siswa ke Excel.`);
+      setExcelNotice(
+        `Berhasil mengekspor ${workspace.students.length} data siswa beserta seluruh deskripsi penilaian ke Excel.`,
+      );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal mengekspor data siswa ke Excel.');
     }
@@ -551,17 +555,17 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bulk Excel Data Siswa Toolbar */}
+            {/* Bulk Excel Data & Deskripsi Raport Toolbar */}
             <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Data Masal Excel</span>
+                <span>Data &amp; Nilai Excel</span>
               </span>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 <button
                   type="button"
                   onClick={handleDownloadExcelTemplate}
-                  title="Unduh template Excel kosong beserta contoh pengisian"
+                  title="Unduh template Excel lengkap (identitas siswa + semua kolom deskripsi penilaian)"
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3 h-3" />
@@ -571,7 +575,7 @@ export default function App() {
                   type="button"
                   disabled={importingExcel}
                   onClick={() => excelImportInputRef.current?.click()}
-                  title="Impor banyak data siswa sekaligus dari file Excel"
+                  title="Impor identitas siswa dan deskripsi penilaian raport dari file Excel"
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-emerald-700 text-white rounded hover:bg-emerald-800 disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
                   {importingExcel ? (
@@ -584,7 +588,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleExportStudentsExcel}
-                  title="Ekspor seluruh data siswa tersimpan ke Excel"
+                  title="Ekspor seluruh data siswa beserta deskripsi penilaian raport ke Excel"
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-emerald-300 rounded text-emerald-800 hover:bg-emerald-50 cursor-pointer whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3 h-3" />

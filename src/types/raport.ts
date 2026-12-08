@@ -120,6 +120,8 @@ export const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: num
   F4: { width: 215.9, height: 330.2, label: 'F4 / Folio (215.9 × 330.2 mm)' },
 };
 
+export const DEFAULT_SCHOOL_LOGO_URL = '/assets/aistudio/logo_291f2a35.jpg';
+
 export const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   jenjang: 'TAMAN KANAK-KANAK (TK)',
   namaSekolah: 'BINA INSAN MULIA',

@@ -37,9 +37,29 @@ const EXCEL_COLUMNS = [
   { key: 'sakit', header: 'Sakit', width: 10 },
   { key: 'izin', header: 'Izin', width: 10 },
   { key: 'tanpaKeterangan', header: 'Tanpa Keterangan', width: 16 },
+  { key: 'nilaiAgamaIbadah', header: 'Nilai Agama - Pembiasaan Ibadah', width: 44 },
+  { key: 'nilaiAgamaQuran', header: "Nilai Agama - Al-Qur'an & Hadis", width: 44 },
+  { key: 'nilaiAgamaAsmaul', header: 'Nilai Agama - Mengenal Asmaul Husna', width: 44 },
+  { key: 'nilaiAgamaAkhlak', header: 'Nilai Agama - Akhlak & Adab', width: 44 },
+  { key: 'nilaiAgamaDisiplin', header: 'Nilai Agama - Disiplin & Tanggung Jawab', width: 44 },
+  { key: 'nilaiAgamaNasionalisme', header: 'Nilai Agama - Nasionalisme', width: 44 },
+  { key: 'jatiDiriDescription', header: 'Deskripsi Jati Diri', width: 55 },
+  { key: 'literasiSainsDescription', header: 'Deskripsi Literasi & STEAM', width: 55 },
+  { key: 'kokurikulerTitle', header: 'Judul Kokurikuler', width: 34 },
+  { key: 'kokurikulerDescription', header: 'Deskripsi Kokurikuler', width: 55 },
+  { key: 'informasiPerkembanganDescription', header: 'Informasi Perkembangan Anak', width: 55 },
+  { key: 'refleksiJawaban1', header: 'Refleksi Ortu - Jawaban 1', width: 40 },
+  { key: 'refleksiJawaban2', header: 'Refleksi Ortu - Jawaban 2', width: 40 },
+  { key: 'refleksiJawaban3', header: 'Refleksi Ortu - Jawaban 3', width: 40 },
 ] as const;
 
 type ColumnKey = (typeof EXCEL_COLUMNS)[number]['key'];
+
+function getAgamaAspectText(student: RaportStudentRecord, id: string, fallbackIndex: number): string {
+  const byId = student.nilaiAgamaAspects.find((a) => a.id === id);
+  if (byId) return byId.deskripsi || '';
+  return student.nilaiAgamaAspects[fallbackIndex]?.deskripsi || '';
+}
 
 function studentToRow(student: RaportStudentRecord): Record<string, string> {
   return {
@@ -74,6 +94,20 @@ function studentToRow(student: RaportStudentRecord): Record<string, string> {
     Sakit: student.ketidakhadiran.sakit,
     Izin: student.ketidakhadiran.izin,
     'Tanpa Keterangan': student.ketidakhadiran.tanpaKeterangan,
+    'Nilai Agama - Pembiasaan Ibadah': getAgamaAspectText(student, 'ibadah', 0),
+    "Nilai Agama - Al-Qur'an & Hadis": getAgamaAspectText(student, 'quran', 1),
+    'Nilai Agama - Mengenal Asmaul Husna': getAgamaAspectText(student, 'asmaul', 2),
+    'Nilai Agama - Akhlak & Adab': getAgamaAspectText(student, 'akhlak', 3),
+    'Nilai Agama - Disiplin & Tanggung Jawab': getAgamaAspectText(student, 'disiplin', 4),
+    'Nilai Agama - Nasionalisme': getAgamaAspectText(student, 'nasionalisme', 5),
+    'Deskripsi Jati Diri': student.jatiDiriDescription || '',
+    'Deskripsi Literasi & STEAM': student.literasiSainsDescription || '',
+    'Judul Kokurikuler': student.kokurikulerTitle || '',
+    'Deskripsi Kokurikuler': student.kokurikulerDescription || '',
+    'Informasi Perkembangan Anak': student.informasiPerkembanganDescription || '',
+    'Refleksi Ortu - Jawaban 1': student.refleksiOrtu.jawaban1 || '',
+    'Refleksi Ortu - Jawaban 2': student.refleksiOrtu.jawaban2 || '',
+    'Refleksi Ortu - Jawaban 3': student.refleksiOrtu.jawaban3 || '',
   };
 }
 
@@ -83,18 +117,21 @@ function buildWorkbookAndDownload(rows: Record<string, string>[], fileName: stri
     header: EXCEL_COLUMNS.map((c) => c.header),
   });
   ws['!cols'] = EXCEL_COLUMNS.map((c) => ({ wch: c.width }));
-  XLSX.utils.book_append_sheet(wb, ws, 'Data Siswa');
+  XLSX.utils.book_append_sheet(wb, ws, 'Data & Nilai Raport');
 
   if (includeGuide) {
     const guideRows = [
-      { Panduan: '1. Jangan mengubah nama judul kolom pada baris ke-1 di sheet "Data Siswa".' },
-      { Panduan: '2. Baris ke-2 adalah contoh pengisian (boleh ditimpa atau dihapus).' },
-      { Panduan: '3. Isi data siswa mulai baris ke-2 ke bawah sebanyak yang dibutuhkan.' },
-      { Panduan: '4. Untuk NIK, Nomor HP, dan Kode Pos agar angka 0 di depan tidak hilang, awali dengan tanda petik satu (\') atau format kolom sebagai Text.' },
-      { Panduan: '5. Simpan file (.xlsx), lalu klik "Impor Excel" di aplikasi untuk memasukkan semua siswa sekaligus.' },
+      { Panduan: '1. Jangan mengubah nama judul kolom pada baris ke-1 di sheet "Data & Nilai Raport".' },
+      { Panduan: '2. Baris ke-2 adalah contoh lengkap (identitas + deskripsi penilaian) yang boleh ditimpa atau dihapus.' },
+      { Panduan: '3. Kolom A s/d AE berisi identitas siswa, kesehatan, dan ketidakhadiran.' },
+      { Panduan: '4. Kolom AF s/d AS berisi seluruh deskripsi penilaian raport (Nilai Agama 6 aspek, Jati Diri, Literasi & STEAM, Kokurikuler, Informasi Perkembangan Anak, serta Refleksi Orang Tua).' },
+      { Panduan: '5. Untuk membuat paragraf baru di dalam satu sel Excel (misal pada Jati Diri atau Literasi), tekan Alt+Enter dua kali.' },
+      { Panduan: '6. Untuk NIK, Nomor HP, dan Kode Pos agar angka 0 di depan tidak hilang, awali dengan tanda petik satu (\') atau format sel sebagai Text.' },
+      { Panduan: '7. Saat mengimpor ulang siswa yang sudah ada, kolom yang dibiarkan kosong tidak akan menghapus teks atau foto yang sudah tersimpan sebelumnya.' },
+      { Panduan: '8. Simpan file (.xlsx), lalu klik tombol "Impor" pada bagian Data & Nilai Excel di aplikasi.' },
     ];
     const wsGuide = XLSX.utils.json_to_sheet(guideRows);
-    wsGuide['!cols'] = [{ wch: 90 }];
+    wsGuide['!cols'] = [{ wch: 110 }];
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk');
   }
 
@@ -103,13 +140,13 @@ function buildWorkbookAndDownload(rows: Record<string, string>[], fileName: stri
 
 export function downloadExcelTemplate() {
   const sample = createSampleRaportData();
-  buildWorkbookAndDownload([studentToRow(sample)], 'TEMPLATE_DATA_SISWA_RAPORT.xlsx', true);
+  buildWorkbookAndDownload([studentToRow(sample)], 'TEMPLATE_RAPORT_LENGKAP.xlsx', true);
 }
 
 export function exportStudentsToExcel(students: RaportStudentRecord[]) {
   const rows = students.map(studentToRow);
   const dateStr = new Date().toISOString().slice(0, 10);
-  buildWorkbookAndDownload(rows, `DATA_SISWA_RAPORT_${dateStr}.xlsx`, false);
+  buildWorkbookAndDownload(rows, `DATA_RAPORT_SISWA_${dateStr}.xlsx`, false);
 }
 
 function normalizeHeader(raw: string): string {
@@ -169,7 +206,74 @@ const HEADER_ALIAS_MAP: Record<string, ColumnKey> = {
   izin: 'izin',
   tanpaketerangan: 'tanpaKeterangan',
   alpa: 'tanpaKeterangan',
+  nilaiagamapembiasaanibadah: 'nilaiAgamaIbadah',
+  nilaiagamaibadah: 'nilaiAgamaIbadah',
+  pembiasaanibadah: 'nilaiAgamaIbadah',
+  ibadah: 'nilaiAgamaIbadah',
+  nilaiagamaalquranhadis: 'nilaiAgamaQuran',
+  nilaiagamaquranhadis: 'nilaiAgamaQuran',
+  pembiasaanalquranhadis: 'nilaiAgamaQuran',
+  quranhadis: 'nilaiAgamaQuran',
+  nilaiagamamengenalasmaulhusna: 'nilaiAgamaAsmaul',
+  nilaiagamaasmaulhusna: 'nilaiAgamaAsmaul',
+  mengenalasmaulhusna: 'nilaiAgamaAsmaul',
+  asmaulhusna: 'nilaiAgamaAsmaul',
+  nilaiagamaakhlakadadab: 'nilaiAgamaAkhlak',
+  nilaiagamaakhlakadab: 'nilaiAgamaAkhlak',
+  pembiasaanakhlakadab: 'nilaiAgamaAkhlak',
+  akhlakadab: 'nilaiAgamaAkhlak',
+  nilaiagamadisiplintanggungjawab: 'nilaiAgamaDisiplin',
+  nilaiagamadisiplindantanggungjawab: 'nilaiAgamaDisiplin',
+  disiplintanggungjawab: 'nilaiAgamaDisiplin',
+  nilaiagamanasionalisme: 'nilaiAgamaNasionalisme',
+  pembiasaannasionalisme: 'nilaiAgamaNasionalisme',
+  nasionalisme: 'nilaiAgamaNasionalisme',
+  deskripsijatidiri: 'jatiDiriDescription',
+  jatidiri: 'jatiDiriDescription',
+  deskripsiliterasisteam: 'literasiSainsDescription',
+  deskripsiliterasidansteam: 'literasiSainsDescription',
+  literasisteam: 'literasiSainsDescription',
+  literasidansains: 'literasiSainsDescription',
+  literasisains: 'literasiSainsDescription',
+  judulkokurikuler: 'kokurikulerTitle',
+  deskripsikokurikuler: 'kokurikulerDescription',
+  kokurikuler: 'kokurikulerDescription',
+  informasiperkembangananak: 'informasiPerkembanganDescription',
+  informasimengenaiperkembangananak: 'informasiPerkembanganDescription',
+  informasiperkembangan: 'informasiPerkembanganDescription',
+  refleksiortujawaban1: 'refleksiJawaban1',
+  refleksijawaban1: 'refleksiJawaban1',
+  jawabanrefleksi1: 'refleksiJawaban1',
+  refleksiortujawaban2: 'refleksiJawaban2',
+  refleksijawaban2: 'refleksiJawaban2',
+  jawabanrefleksi2: 'refleksiJawaban2',
+  refleksiortujawaban3: 'refleksiJawaban3',
+  refleksijawaban3: 'refleksiJawaban3',
+  jawabanrefleksi3: 'refleksiJawaban3',
 };
+
+function mergeNilaiAgamaAspects(
+  baseAspects: RaportStudentRecord['nilaiAgamaAspects'],
+  mapped: Partial<Record<ColumnKey, string>>,
+) {
+  const aspectColumnMap: Record<string, ColumnKey> = {
+    ibadah: 'nilaiAgamaIbadah',
+    quran: 'nilaiAgamaQuran',
+    asmaul: 'nilaiAgamaAsmaul',
+    akhlak: 'nilaiAgamaAkhlak',
+    disiplin: 'nilaiAgamaDisiplin',
+    nasionalisme: 'nilaiAgamaNasionalisme',
+  };
+
+  return baseAspects.map((item) => {
+    const colKey = aspectColumnMap[item.id];
+    const nextVal = colKey ? mapped[colKey] : undefined;
+    return {
+      ...item,
+      deskripsi: nextVal || item.deskripsi,
+    };
+  });
+}
 
 export async function importStudentsFromExcel(
   file: File,
@@ -205,7 +309,7 @@ export async function importStudentsFromExcel(
     for (const [k, v] of Object.entries(rawRow)) {
       const colKey = HEADER_ALIAS_MAP[normalizeHeader(k)];
       if (colKey) {
-        mapped[colKey] = String(v ?? '').trim();
+        mapped[colKey] = String(v ?? '').replace(/\r\n/g, '\n').trim();
       }
     }
 
@@ -270,6 +374,20 @@ export async function importStudentsFromExcel(
           telinga: mapped.telinga || prev.healthMeta.telinga,
           gigi: mapped.gigi || prev.healthMeta.gigi,
         },
+        nilaiAgamaAspects: mergeNilaiAgamaAspects(prev.nilaiAgamaAspects, mapped),
+        jatiDiriDescription: mapped.jatiDiriDescription || prev.jatiDiriDescription,
+        literasiSainsDescription:
+          mapped.literasiSainsDescription || prev.literasiSainsDescription,
+        kokurikulerTitle: mapped.kokurikulerTitle || prev.kokurikulerTitle,
+        kokurikulerDescription: mapped.kokurikulerDescription || prev.kokurikulerDescription,
+        informasiPerkembanganDescription:
+          mapped.informasiPerkembanganDescription || prev.informasiPerkembanganDescription,
+        refleksiOrtu: {
+          ...prev.refleksiOrtu,
+          jawaban1: mapped.refleksiJawaban1 || prev.refleksiOrtu.jawaban1,
+          jawaban2: mapped.refleksiJawaban2 || prev.refleksiOrtu.jawaban2,
+          jawaban3: mapped.refleksiJawaban3 || prev.refleksiOrtu.jawaban3,
+        },
         ketidakhadiran: {
           sakit: mapped.sakit || prev.ketidakhadiran.sakit,
           izin: mapped.izin || prev.ketidakhadiran.izin,
@@ -315,6 +433,18 @@ export async function importStudentsFromExcel(
         hidung: mapped.hidung || 'Baik',
         telinga: mapped.telinga || 'Baik',
         gigi: mapped.gigi || 'Baik',
+      };
+      fresh.nilaiAgamaAspects = mergeNilaiAgamaAspects(fresh.nilaiAgamaAspects, mapped);
+      fresh.jatiDiriDescription = mapped.jatiDiriDescription || '';
+      fresh.literasiSainsDescription = mapped.literasiSainsDescription || '';
+      fresh.kokurikulerTitle = mapped.kokurikulerTitle || fresh.kokurikulerTitle;
+      fresh.kokurikulerDescription = mapped.kokurikulerDescription || '';
+      fresh.informasiPerkembanganDescription = mapped.informasiPerkembanganDescription || '';
+      fresh.refleksiOrtu = {
+        ...fresh.refleksiOrtu,
+        jawaban1: mapped.refleksiJawaban1 || '',
+        jawaban2: mapped.refleksiJawaban2 || '',
+        jawaban3: mapped.refleksiJawaban3 || '',
       };
       fresh.ketidakhadiran = {
         sakit: mapped.sakit || '0 Hari',
