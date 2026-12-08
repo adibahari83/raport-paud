@@ -82,7 +82,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     } catch {
       if (res.status === 404) {
         throw new Error(
-          'Endpoint backend AI (/api/ai) tidak ditemukan (404). Jika Anda membuka Shared App URL atau hosting statis, pastikan menjalankan server full-stack (npm start) atau buka melalui Development App URL.',
+          'Endpoint backend AI (/api/ai) tidak ditemukan (404). Jika deploy di Vercel, pastikan kode terbaru beserta folder /api sudah ter-deploy dan GEMINI_API_KEY diisi di Environment Variables Vercel.',
         );
       }
       if (!res.ok) {

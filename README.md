@@ -94,5 +94,16 @@ docker run -d --name siraport-paud -p 3000:3000 --env-file .env -v $(pwd)/data:/
 
 ---
 
-## 3. Publish Langsung di Google AI Studio
+## 3. Deploy ke Vercel (Gratis & Otomatis via GitHub)
+Aplikasi sudah dilengkapi Vercel Serverless Functions di folder `api/` dan `vercel.json`:
+1. Push kode ke repository GitHub Anda.
+2. Buka [Vercel](https://vercel.com), pilih **Add New Project**, lalu import repository GitHub tersebut.
+3. Pada bagian **Environment Variables**, tambahkan:
+   - Name: `GEMINI_API_KEY`
+   - Value: kunci Gemini API Anda (`AIza...`)
+4. Klik **Deploy** (jika `GEMINI_API_KEY` baru ditambahkan belakangan, lakukan **Redeploy** satu kali).
+
+---
+
+## 4. Publish Langsung di Google AI Studio
 Anda juga dapat langsung menekan tombol **Deploy / Share** di Google AI Studio karena aplikasi ini sudah dikonfigurasi dengan server Express di port `3000` dan integrasi `GEMINI_API_KEY` sisi server.
