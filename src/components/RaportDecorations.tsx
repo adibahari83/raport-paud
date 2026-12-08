@@ -1,6 +1,7 @@
 import React from 'react';
 
 interface PageFrameDecorationsProps {
+  showBorder: boolean;
   showDecorations: boolean;
   marginTopMm: number;
   marginRightMm: number;
@@ -9,10 +10,11 @@ interface PageFrameDecorationsProps {
 }
 
 /**
- * Renders the exact peach border frame and organic corner/edge playful vectors
+ * Renders the optional peach border frame and organic corner/edge playful vectors
  * matching the reference TK Raport PDF template.
  */
 export const PageFrameDecorations: React.FC<PageFrameDecorationsProps> = ({
+  showBorder,
   showDecorations,
   marginTopMm,
   marginRightMm,
@@ -21,17 +23,18 @@ export const PageFrameDecorations: React.FC<PageFrameDecorationsProps> = ({
 }) => {
   return (
     <>
-      {/* Outer Peach Frame aligned to page margins */}
-      <div
-        className="pointer-events-none absolute z-10"
-        style={{
-          top: `${marginTopMm}mm`,
-          right: `${marginRightMm}mm`,
-          bottom: `${marginBottomMm}mm`,
-          left: `${marginLeftMm}mm`,
-          border: '1.5px solid #E5A978',
-        }}
-      />
+      {showBorder && (
+        <div
+          className="pointer-events-none absolute z-10"
+          style={{
+            top: `${marginTopMm}mm`,
+            right: `${marginRightMm}mm`,
+            bottom: `${marginBottomMm}mm`,
+            left: `${marginLeftMm}mm`,
+            border: '1.5px solid #E5A978',
+          }}
+        />
+      )}
 
       {showDecorations && (
         <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">

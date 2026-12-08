@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Loader2, Sparkles, Upload, X } from 'lucide-react';
 import { type RaportStudentRecord } from '../types/raport';
-import { compressImageFile, dataUrlToInlinePart } from '../utils/mediaAndPdf';
+import { resizeImageToSlot, dataUrlToInlinePart } from '../utils/mediaAndPdf';
 import { PhotoUploader } from './PhotoUploader';
 
 type SectionKey =
@@ -51,7 +51,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFile(file, 800, 0.88);
+      const dataUrl = await resizeImageToSlot(file, 480, 640, 'cover', 0.9);
       updateIdentity({ fotoSiswa: dataUrl });
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Gagal memuat pas foto.');

@@ -3,10 +3,16 @@ import { toJpeg } from 'html-to-image';
 import { PAPER_DIMENSIONS_MM, type PaperSize } from '../types/raport';
 
 /**
- * Compresses an uploaded image File into a crisp JPEG Data URL (max dimension 1024px)
- * so student photos stay fast in state, localStorage, and Gemini API payloads.
+ * Resizes and fits any uploaded image (whether very small or very large)
+ * to the exact target slot dimensions using high-quality canvas resampling.
  */
-export function compressImageFile(file: File, maxDim = 1024, quality = 0.84): Promise<string> {
+export function resizeImageToSlot(
+  file: File,
+  targetWidth: number,
+  targetHeight: number,
+  fitMode: 'cover' | 'contain' = 'cover',
+  quality = 0.88,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
       reject(new Error('File harus berupa gambar (JPG, PNG, atau WebP).'));
@@ -19,34 +25,57 @@ export function compressImageFile(file: File, maxDim = 1024, quality = 0.84): Pr
       const img = new Image();
       img.onerror = () => reject(new Error('Format gambar tidak dapat dimuat.'));
       img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width >= height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           reject(new Error('Canvas tidak tersedia di browser.'));
           return;
         }
+
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        const srcRatio = img.width / img.height;
+        const dstRatio = targetWidth / targetHeight;
+        let drawW = targetWidth;
+        let drawH = targetHeight;
+        let drawX = 0;
+        let drawY = 0;
+
+        if (fitMode === 'contain') {
+          if (srcRatio > dstRatio) {
+            drawH = targetWidth / srcRatio;
+            drawY = (targetHeight - drawH) / 2;
+          } else {
+            drawW = targetHeight * srcRatio;
+            drawX = (targetWidth - drawW) / 2;
+          }
+        } else {
+          // Cover crop centered so small or huge images fill the slot cleanly without distortion
+          if (srcRatio > dstRatio) {
+            drawW = targetHeight * srcRatio;
+            drawX = (targetWidth - drawW) / 2;
+          } else {
+            drawH = targetWidth / srcRatio;
+            drawY = (targetHeight - drawH) / 2;
+          }
+        }
+
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
   });
+}
+
+export function compressImageFile(file: File, maxDim = 1024, quality = 0.84): Promise<string> {
+  return resizeImageToSlot(file, maxDim, Math.round(maxDim * 0.75), 'contain', quality);
 }
 
 export function dataUrlToInlinePart(dataUrl: string): { mimeType: string; data: string } | null {

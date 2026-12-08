@@ -26,6 +26,7 @@ import {
 
 const FONT_OREGANO = 'Oregano';
 const FONT_GOSMICK = 'GosmickSans';
+const FONT_ARIAL_NARROW = 'Arial Narrow';
 const FONT_SERIF = 'Times New Roman';
 const FONT_SANS = 'Calibri';
 
@@ -65,6 +66,8 @@ function loadImageFromDataUrl(
         }
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
         const srcRatio = img.width / img.height;
         const dstRatio = canvas.width / canvas.height;
@@ -178,6 +181,7 @@ function makeCellBorder(color: string, size = 6) {
 
 function makeParagraphLines(
   text: string,
+  bodyFont: string,
   fontSizeHalfPt: number,
   lineTwips = 295,
   afterTwips = 70,
@@ -193,7 +197,7 @@ function makeParagraphLines(
         children: [
           new TextRun({
             text: 'Deskripsi belum diisi.',
-            font: FONT_OREGANO,
+            font: bodyFont,
             size: fontSizeHalfPt,
             color: '94A3B8',
             italics: true,
@@ -215,7 +219,7 @@ function makeParagraphLines(
         children: [
           new TextRun({
             text: block,
-            font: FONT_OREGANO,
+            font: bodyFont,
             size: fontSizeHalfPt,
             color: '1E1E1E',
           }),
@@ -231,8 +235,8 @@ async function buildPhotoStripTable(
   if (photos.length === 0) return null;
 
   const colW = Math.floor((contentWidthTwips - 160) / 3);
-  const imgBoxW = 192;
-  const imgBoxH = 114;
+  const imgBoxW = 186;
+  const imgBoxH = 104;
 
   const loaded = await Promise.all(
     photos.slice(0, 3).map((src) => loadImageFromDataUrl(src, imgBoxW, imgBoxH, false)),
@@ -245,7 +249,7 @@ async function buildPhotoStripTable(
       new TableCell({
         width: { size: colW, type: WidthType.DXA },
         borders: NO_BORDERS,
-        margins: { top: 30, bottom: 30, left: 50, right: 50 },
+        margins: { top: 30, bottom: 30, left: 45, right: 45 },
         verticalAlign: VerticalAlign.CENTER,
         children: [
           new Paragraph({
@@ -281,7 +285,11 @@ export async function exportRaportToDocx(
   fileName: string,
 ): Promise<void> {
   const dims = PAPER_DIMENSIONS_MM.F4;
-  const { margins } = pageSettings;
+  const { margins, showBorder, fontPreset } = pageSettings;
+
+  const isNarrow = fontPreset === 'arial-narrow';
+  const bodyFont = isNarrow ? FONT_ARIAL_NARROW : FONT_OREGANO;
+  const headingFont = isNarrow ? FONT_ARIAL_NARROW : FONT_GOSMICK;
 
   // Exact content margins in twips matching the template PDF
   const marginTopTwips = mmToTwips(margins.top);
@@ -330,7 +338,7 @@ export async function exportRaportToDocx(
     { label: 'Kode Pos', value: student.identity.kodePos, indent: true },
   ];
 
-  const col1W = mmToTwips(58);
+  const col1W = mmToTwips(56);
   const col2W = mmToTwips(6);
   const col3W = contentWidthTwips - col1W - col2W;
 
@@ -352,8 +360,8 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: row.label,
-                    font: FONT_OREGANO,
-                    size: 25,
+                    font: bodyFont,
+                    size: isNarrow ? 23 : 25,
                     color: '1E1E1E',
                   }),
                 ],
@@ -371,8 +379,8 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: isGroupHeader ? '' : ':',
-                    font: FONT_OREGANO,
-                    size: 25,
+                    font: bodyFont,
+                    size: isNarrow ? 23 : 25,
                     color: '1E1E1E',
                   }),
                 ],
@@ -389,8 +397,8 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: isGroupHeader ? '' : row.value || '-',
-                    font: FONT_OREGANO,
-                    size: 25,
+                    font: bodyFont,
+                    size: isNarrow ? 23 : 25,
                     color: '1E1E1E',
                   }),
                 ],
@@ -402,7 +410,7 @@ export async function exportRaportToDocx(
     }),
   });
 
-  const p1LeftSpacerW = Math.floor(contentWidthTwips * 0.3);
+  const p1LeftSpacerW = Math.floor(contentWidthTwips * 0.25);
   const p1PhotoBoxW = mmToTwips(34);
   const p1MidSpacerW = mmToTwips(10);
   const p1SignW = contentWidthTwips - p1LeftSpacerW - p1PhotoBoxW - p1MidSpacerW;
@@ -459,13 +467,13 @@ export async function exportRaportToDocx(
               new Paragraph({
                 spacing: { line: 280, before: 0, after: 0 },
                 children: [
-                  new TextRun({ text: school.tempatTanggal, font: FONT_OREGANO, size: 24 }),
+                  new TextRun({ text: school.tempatTanggal, font: bodyFont, size: isNarrow ? 22 : 24 }),
                 ],
               }),
               new Paragraph({
                 spacing: { line: 280, before: 0, after: 0 },
                 children: [
-                  new TextRun({ text: 'Kepala Sekolah', font: FONT_OREGANO, size: 24 }),
+                  new TextRun({ text: 'Kepala Sekolah', font: bodyFont, size: isNarrow ? 22 : 24 }),
                 ],
               }),
               new Paragraph({
@@ -473,8 +481,8 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: `${school.jenjang.includes('TK') ? 'TK' : school.jenjang} ${school.namaSekolah}`.toUpperCase(),
-                    font: FONT_OREGANO,
-                    size: 24,
+                    font: bodyFont,
+                    size: isNarrow ? 22 : 24,
                   }),
                 ],
               }),
@@ -483,7 +491,7 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: school.namaKepalaSekolah.toUpperCase(),
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     bold: true,
                     underline: { type: UnderlineType.SINGLE },
                     size: 22,
@@ -495,7 +503,7 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: school.nipKepalaSekolah || '-',
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     size: 19,
                   }),
                 ],
@@ -623,7 +631,7 @@ export async function exportRaportToDocx(
         new Paragraph({
           spacing: { before: 0, after: 0 },
           children: [
-            new TextRun({ text: txt, font: FONT_OREGANO, size: 22, color: 'B45309' }),
+            new TextRun({ text: txt, font: bodyFont, size: isNarrow ? 20 : 22, color: 'B45309' }),
           ],
         }),
       ],
@@ -640,7 +648,7 @@ export async function exportRaportToDocx(
         new Paragraph({
           spacing: { before: 0, after: 0 },
           children: [
-            new TextRun({ text: txt || '-', font: FONT_OREGANO, size: 22, color: '1E1E1E' }),
+            new TextRun({ text: txt || '-', font: bodyFont, size: isNarrow ? 20 : 22, color: '1E1E1E' }),
           ],
         }),
       ],
@@ -692,7 +700,7 @@ export async function exportRaportToDocx(
     ],
   });
 
-  // Nilai Agama Table (tight spacing between last aspect row and photo strip)
+  // Nilai Agama Table
   const agamaCol1W = Math.floor(contentWidthTwips * 0.34);
   const agamaCol2W = contentWidthTwips - agamaCol1W;
 
@@ -715,8 +723,9 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Nilai Agama dan Budi Pekerti',
-                    font: FONT_OREGANO,
-                    size: 26,
+                    font: bodyFont,
+                    bold: isNarrow,
+                    size: isNarrow ? 24 : 26,
                     color: 'FFFFFF',
                   }),
                 ],
@@ -739,7 +748,7 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Aspek Pembiasaan',
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     bold: true,
                     size: 20,
                     color: '1E1E1E',
@@ -760,7 +769,7 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Deskripsi Perkembangan Anak',
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     bold: true,
                     size: 20,
                     color: '1E1E1E',
@@ -787,7 +796,7 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: item.aspek,
-                      font: FONT_GOSMICK,
+                      font: headingFont,
                       bold: true,
                       size: 19,
                       color: '1E1E1E',
@@ -808,8 +817,8 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: item.deskripsi || '-',
-                      font: FONT_OREGANO,
-                      size: 21,
+                      font: bodyFont,
+                      size: isNarrow ? 20 : 21,
                       color: '1E1E1E',
                     }),
                   ],
@@ -864,8 +873,9 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: title,
-                      font: FONT_OREGANO,
-                      size: 26,
+                      font: bodyFont,
+                      bold: isNarrow,
+                      size: isNarrow ? 24 : 26,
                       color: 'FFFFFF',
                     }),
                   ],
@@ -888,7 +898,7 @@ export async function exportRaportToDocx(
                   }
                 : makeCellBorder(headerColor, 6),
               margins: { top: 85, bottom: photoTable ? 45 : 100, left: 140, right: 140 },
-              children: makeParagraphLines(description, 22, 295, 70),
+              children: makeParagraphLines(description, bodyFont, isNarrow ? 21 : 22, 295, 70),
             }),
           ],
         }),
@@ -941,8 +951,9 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Refleksi Orang Tua/Wali',
-                    font: FONT_OREGANO,
-                    size: 26,
+                    font: bodyFont,
+                    bold: isNarrow,
+                    size: isNarrow ? 24 : 26,
                     color: 'FFFFFF',
                   }),
                 ],
@@ -966,15 +977,15 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: `${item.num}  `,
-                      font: FONT_GOSMICK,
+                      font: headingFont,
                       bold: true,
                       size: 20,
                       color: '1E1E1E',
                     }),
                     new TextRun({
                       text: lines[0],
-                      font: FONT_OREGANO,
-                      size: 22,
+                      font: bodyFont,
+                      size: isNarrow ? 21 : 22,
                       color: '1E1E1E',
                     }),
                   ],
@@ -987,9 +998,9 @@ export async function exportRaportToDocx(
                         children: [
                           new TextRun({
                             text: lines[1],
-                            font: FONT_OREGANO,
+                            font: bodyFont,
                             italics: true,
-                            size: 21,
+                            size: isNarrow ? 20 : 21,
                             color: '4A3728',
                           }),
                         ],
@@ -1004,8 +1015,8 @@ export async function exportRaportToDocx(
                         children: [
                           new TextRun({
                             text: item.a,
-                            font: FONT_OREGANO,
-                            size: 22,
+                            font: bodyFont,
+                            size: isNarrow ? 21 : 22,
                             color: '1E293B',
                           }),
                         ],
@@ -1041,8 +1052,9 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: 'Ketidakhadiran',
-                    font: FONT_OREGANO,
-                    size: 25,
+                    font: bodyFont,
+                    bold: isNarrow,
+                    size: isNarrow ? 23 : 25,
                     color: 'FFFFFF',
                   }),
                 ],
@@ -1065,7 +1077,7 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: header,
-                      font: FONT_GOSMICK,
+                      font: headingFont,
                       bold: true,
                       size: 20,
                       color: '1E1E1E',
@@ -1094,8 +1106,8 @@ export async function exportRaportToDocx(
                   children: [
                     new TextRun({
                       text: val,
-                      font: FONT_OREGANO,
-                      size: 22,
+                      font: bodyFont,
+                      size: isNarrow ? 21 : 22,
                       color: '1E1E1E',
                     }),
                   ],
@@ -1122,11 +1134,13 @@ export async function exportRaportToDocx(
             children: [
               new Paragraph({
                 spacing: { before: 0, after: 0 },
-                children: [new TextRun({ text: ' ', font: FONT_OREGANO, size: 24 })],
+                children: [new TextRun({ text: ' ', font: bodyFont, size: isNarrow ? 22 : 24 })],
               }),
               new Paragraph({
                 spacing: { before: 0, after: 900 },
-                children: [new TextRun({ text: 'Orang Tua/Wali', font: FONT_OREGANO, size: 24 })],
+                children: [
+                  new TextRun({ text: 'Orang Tua/Wali', font: bodyFont, size: isNarrow ? 22 : 24 }),
+                ],
               }),
               new Paragraph({
                 spacing: { before: 0, after: 0 },
@@ -1137,7 +1151,7 @@ export async function exportRaportToDocx(
                       student.identity.namaIbu ||
                       '.........................'
                     ).toUpperCase(),
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     bold: true,
                     underline: { type: UnderlineType.SINGLE },
                     size: 21,
@@ -1154,19 +1168,25 @@ export async function exportRaportToDocx(
               new Paragraph({
                 spacing: { before: 0, after: 0 },
                 children: [
-                  new TextRun({ text: school.tempatTanggal, font: FONT_OREGANO, size: 24 }),
+                  new TextRun({
+                    text: school.tempatTanggal,
+                    font: bodyFont,
+                    size: isNarrow ? 22 : 24,
+                  }),
                 ],
               }),
               new Paragraph({
                 spacing: { before: 0, after: 900 },
-                children: [new TextRun({ text: 'Guru Kelas,', font: FONT_OREGANO, size: 24 })],
+                children: [
+                  new TextRun({ text: 'Guru Kelas,', font: bodyFont, size: isNarrow ? 22 : 24 }),
+                ],
               }),
               new Paragraph({
                 spacing: { before: 0, after: 20 },
                 children: [
                   new TextRun({
                     text: school.namaGuruKelas.toUpperCase(),
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     bold: true,
                     underline: { type: UnderlineType.SINGLE },
                     size: 21,
@@ -1178,7 +1198,7 @@ export async function exportRaportToDocx(
                 children: [
                   new TextRun({
                     text: school.nipGuruKelas || '-',
-                    font: FONT_GOSMICK,
+                    font: headingFont,
                     size: 19,
                   }),
                 ],
@@ -1190,7 +1210,6 @@ export async function exportRaportToDocx(
     ],
   });
 
-  // Clean F4 Document (no page background / borders so user can add custom Word background)
   const doc = new Document({
     creator: 'SiRaport PAUD',
     title: `Raport ${student.identity.namaAnak}`,
@@ -1208,12 +1227,16 @@ export async function exportRaportToDocx(
               bottom: marginBottomTwips,
               left: marginLeftTwips,
             },
-            borders: {
-              pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
-              pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
-              pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
-              pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
-            },
+            ...(showBorder
+              ? {
+                  borders: {
+                    pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+                    pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+                    pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+                    pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: 'E5A978', space: 18 },
+                  },
+                }
+              : {}),
           },
         },
         children: [
@@ -1224,7 +1247,7 @@ export async function exportRaportToDocx(
             children: [
               new TextRun({
                 text: 'DATA DIRI ANAK',
-                font: FONT_GOSMICK,
+                font: headingFont,
                 bold: true,
                 size: 30,
                 color: 'C25E1A',
@@ -1244,7 +1267,7 @@ export async function exportRaportToDocx(
             children: [
               new TextRun({
                 text: 'LAPORAN HASIL BELAJAR PESERTA DIDIK',
-                font: FONT_GOSMICK,
+                font: headingFont,
                 bold: true,
                 size: 23,
                 color: 'C25E1A',
@@ -1302,7 +1325,12 @@ export async function exportRaportToDocx(
             alignment: AlignmentType.CENTER,
             spacing: { before: 240, after: 0 },
             children: [
-              new TextRun({ text: 'Mengetahui,', font: FONT_OREGANO, size: 24, color: '1E1E1E' }),
+              new TextRun({
+                text: 'Mengetahui,',
+                font: bodyFont,
+                size: isNarrow ? 22 : 24,
+                color: '1E1E1E',
+              }),
             ],
           }),
           new Paragraph({
@@ -1311,8 +1339,8 @@ export async function exportRaportToDocx(
             children: [
               new TextRun({
                 text: `KEPALA ${school.jenjang.includes('TK') ? 'TK' : school.jenjang.toUpperCase()} ${school.namaSekolah.toUpperCase()}`,
-                font: FONT_OREGANO,
-                size: 24,
+                font: bodyFont,
+                size: isNarrow ? 22 : 24,
                 color: '1E1E1E',
               }),
             ],
@@ -1323,7 +1351,7 @@ export async function exportRaportToDocx(
             children: [
               new TextRun({
                 text: school.namaKepalaSekolah.toUpperCase(),
-                font: FONT_GOSMICK,
+                font: headingFont,
                 bold: true,
                 underline: { type: UnderlineType.SINGLE },
                 size: 21,
@@ -1336,7 +1364,7 @@ export async function exportRaportToDocx(
             children: [
               new TextRun({
                 text: school.nipKepalaSekolah || '-',
-                font: FONT_GOSMICK,
+                font: headingFont,
                 size: 19,
               }),
             ],

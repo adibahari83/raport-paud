@@ -51,7 +51,9 @@ function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
       margins: alreadyMigratedMargin
         ? state.pageSettings?.margins || DEFAULT_PAGE_SETTINGS.margins
         : DEFAULT_PAGE_SETTINGS.margins,
+      showBorder: state.pageSettings?.showBorder ?? true,
       showDecorations: alreadyMigratedBg ? Boolean(state.pageSettings?.showDecorations) : false,
+      fontPreset: state.pageSettings?.fontPreset ?? 'template',
     },
   };
 }

@@ -1,4 +1,5 @@
 export type PaperSize = 'F4';
+export type FontPreset = 'template' | 'arial-narrow';
 
 export interface MarginConfig {
   top: number; // mm
@@ -10,7 +11,9 @@ export interface MarginConfig {
 export interface PageSettings {
   paperSize: PaperSize;
   margins: MarginConfig;
+  showBorder: boolean;
   showDecorations: boolean;
+  fontPreset: FontPreset;
 }
 
 export interface SchoolProfile {
@@ -138,7 +141,9 @@ export const DEFAULT_PAGE_SETTINGS: PageSettings = {
     bottom: 24,
     left: 34,
   },
+  showBorder: true,
   showDecorations: false,
+  fontPreset: 'template',
 };
 
 export function createSampleRaportData(): RaportStudentRecord {

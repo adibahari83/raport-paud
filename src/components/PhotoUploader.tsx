@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { compressImageFile } from '../utils/mediaAndPdf';
+import { resizeImageToSlot } from '../utils/mediaAndPdf';
 
 interface PhotoUploaderProps {
   photos: string[];
@@ -27,13 +27,13 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
     try {
       const remaining = Math.max(0, maxPhotos - photos.length);
       const selected = Array.from(files).slice(0, remaining);
-      const compressed: string[] = [];
+      const resized: string[] = [];
       for (const file of selected) {
-        const dataUrl = await compressImageFile(file, 1024, 0.84);
-        compressed.push(dataUrl);
+        const dataUrl = await resizeImageToSlot(file, 900, 500, 'cover', 0.88);
+        resized.push(dataUrl);
       }
-      if (compressed.length > 0) {
-        onChange([...photos, ...compressed]);
+      if (resized.length > 0) {
+        onChange([...photos, ...resized]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memproses foto.');

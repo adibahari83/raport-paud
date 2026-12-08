@@ -30,6 +30,10 @@
   font-family: 'GosmickSans', 'Comic Neue', 'Comic Sans MS', 'Plus Jakarta Sans', sans-serif;
 }
 
+.font-raport-arial-narrow {
+  font-family: 'Arial Narrow', 'Archivo Narrow', 'Liberation Sans Narrow', Arial, sans-serif;
+}
+
 .font-raport-serif {
   font-family: 'Times New Roman', 'Source Serif 4', Georgia, serif;
 }

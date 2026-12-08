@@ -50,7 +50,14 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
   pageRefs,
 }) => {
   const dims = PAPER_DIMENSIONS_MM.F4;
-  const { margins, showDecorations } = pageSettings;
+  const { margins, showBorder, showDecorations, fontPreset } = pageSettings;
+
+  const isNarrow = fontPreset === 'arial-narrow';
+  const bodyFontCls = isNarrow ? 'font-raport-arial-narrow' : 'font-raport-oregano';
+  const headingFontCls = isNarrow ? 'font-raport-arial-narrow' : 'font-raport-gosmick';
+  const boxTitleFontCls = isNarrow
+    ? 'font-raport-arial-narrow font-bold'
+    : 'font-raport-oregano';
 
   // CSS standard 96dpi mm to px conversion for outer scaled wrapper dimensions
   const MM_TO_PX = 96 / 25.4;
@@ -93,6 +100,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
         }}
       >
         <PageFrameDecorations
+          showBorder={showBorder}
           showDecorations={showDecorations}
           marginTopMm={borderTopMm}
           marginRightMm={borderRightMm}
@@ -154,18 +162,18 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       {/* HALAMAN 1: DATA DIRI ANAK */}
       {renderPageShell(
         0,
-        <div className="flex flex-col px-3">
+        <div className="flex flex-col px-2">
           <h1
-            className="text-center font-bold tracking-wide text-[#C25E1A] font-raport-gosmick"
+            className={`text-center font-bold tracking-wide text-[#C25E1A] ${headingFontCls}`}
             style={{ fontSize: '15pt', marginBottom: '7mm' }}
           >
             DATA DIRI ANAK
           </h1>
 
           <div
-            className="font-raport-oregano text-[#1E1E1E]"
+            className={`${bodyFontCls} text-[#1E1E1E]`}
             style={{
-              fontSize: '12.5pt',
+              fontSize: isNarrow ? '11.5pt' : '12.5pt',
               lineHeight: '1.52',
               letterSpacing: '0.01em',
             }}
@@ -195,10 +203,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           </div>
 
           {/* Foto 3x4 & Tanda Tangan Kepala Sekolah */}
-          <div
-            className="flex items-start justify-end gap-10 pr-2"
-            style={{ marginTop: '12mm' }}
-          >
+          <div className="flex items-start justify-end gap-10 pr-2" style={{ marginTop: '12mm' }}>
             <div
               className="border border-slate-700 bg-white flex items-center justify-center overflow-hidden shrink-0"
               style={{ width: '32mm', height: '42mm' }}
@@ -218,8 +223,8 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </div>
 
             <div
-              className="font-raport-oregano text-[#1E1E1E]"
-              style={{ width: '64mm', fontSize: '12pt', lineHeight: '1.36' }}
+              className={`${bodyFontCls} text-[#1E1E1E]`}
+              style={{ width: '64mm', fontSize: isNarrow ? '11pt' : '12pt', lineHeight: '1.36' }}
             >
               <div>{school.tempatTanggal}</div>
               <div>Kepala Sekolah</div>
@@ -227,10 +232,12 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 {school.jenjang.includes('TK') ? 'TK' : school.jenjang} {school.namaSekolah}
               </div>
               <div style={{ height: '18mm' }} />
-              <div className="font-raport-gosmick font-bold underline uppercase text-[10.8pt]">
+              <div className={`${headingFontCls} font-bold underline uppercase text-[10.8pt]`}>
                 {school.namaKepalaSekolah}
               </div>
-              <div className="font-raport-gosmick text-[9.5pt]">{school.nipKepalaSekolah || '-'}</div>
+              <div className={`${headingFontCls} text-[9.5pt]`}>
+                {school.nipKepalaSekolah || '-'}
+              </div>
             </div>
           </div>
         </div>,
@@ -271,7 +278,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           </div>
 
           <h2
-            className="text-center font-bold tracking-wide text-[#C25E1A] font-raport-gosmick uppercase"
+            className={`text-center font-bold tracking-wide text-[#C25E1A] ${headingFontCls} uppercase`}
             style={{
               fontSize: '11.5pt',
               marginTop: '2.5mm',
@@ -283,8 +290,8 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
 
           {/* Identitas & Kesehatan Grid */}
           <div
-            className="grid grid-cols-2 gap-x-5 gap-y-1 font-raport-oregano"
-            style={{ fontSize: '10.8pt', lineHeight: '1.28' }}
+            className={`grid grid-cols-2 gap-x-5 gap-y-1 ${bodyFontCls}`}
+            style={{ fontSize: isNarrow ? '10pt' : '10.8pt', lineHeight: '1.28' }}
           >
             <div className="flex items-center">
               <span className="w-24 shrink-0 text-[#B45309]">Nama</span>
@@ -367,31 +374,28 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </div>
           </div>
 
-          {/* Tabel Nilai Agama dan Budi Pekerti — foto langsung mengikuti baris terakhir tanpa jeda */}
+          {/* Tabel Nilai Agama dan Budi Pekerti */}
           <div
             className="flex flex-col border border-[#BA9048] bg-[#FAF4E8]"
             style={{ marginTop: '3.5mm' }}
           >
             <div
-              className="bg-[#BA9048] text-white text-center font-raport-oregano py-1"
-              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              className={`bg-[#BA9048] text-white text-center ${boxTitleFontCls} py-1`}
+              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
             >
               Nilai Agama dan Budi Pekerti
             </div>
 
             <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-[#F2DFB8] border-b border-[#D6BA82] text-[#1E1E1E] font-raport-gosmick">
+                <tr className={`bg-[#F2DFB8] border-b border-[#D6BA82] text-[#1E1E1E] ${headingFontCls}`}>
                   <th
                     className="text-center font-bold py-1 px-2 border-r border-[#D6BA82]"
                     style={{ width: '34%', fontSize: '9.8pt' }}
                   >
                     Aspek Pembiasaan
                   </th>
-                  <th
-                    className="text-center font-bold py-1 px-2"
-                    style={{ fontSize: '9.8pt' }}
-                  >
+                  <th className="text-center font-bold py-1 px-2" style={{ fontSize: '9.8pt' }}>
                     Deskripsi Perkembangan Anak
                   </th>
                 </tr>
@@ -403,14 +407,18 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                     className={`border-b border-[#E7D3AA] ${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
                   >
                     <td
-                      className="align-middle font-raport-gosmick font-bold px-2.5 py-1 border-r border-[#E7D3AA]"
+                      className={`align-middle ${headingFontCls} font-bold px-2.5 py-1 border-r border-[#E7D3AA]`}
                       style={{ fontSize: '9.5pt', lineHeight: '1.26' }}
                     >
                       {item.aspek}
                     </td>
                     <td
-                      className="align-middle font-raport-oregano px-2.5 py-1"
-                      style={{ fontSize: '10.3pt', lineHeight: '1.3', letterSpacing: '0.01em' }}
+                      className={`align-middle ${bodyFontCls} px-2.5 py-1`}
+                      style={{
+                        fontSize: isNarrow ? '9.8pt' : '10.3pt',
+                        lineHeight: '1.3',
+                        letterSpacing: '0.01em',
+                      }}
                     >
                       {item.deskripsi || (
                         <span className="text-slate-400 italic">Belum diisi</span>
@@ -434,17 +442,21 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       {renderPageShell(
         2,
         <div className="flex flex-col gap-3.5">
-          {/* Box 1: Jati Diri — gambar langsung mengikuti teks tanpa jeda */}
+          {/* Box 1: Jati Diri */}
           <div className="flex flex-col border border-[#5B3A70] bg-[#EDE6F2] overflow-hidden">
             <div
-              className="bg-[#5B3A70] text-white text-center font-raport-oregano py-1"
-              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              className={`bg-[#5B3A70] text-white text-center ${boxTitleFontCls} py-1`}
+              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
             >
               Jati Diri
             </div>
             <div
-              className="px-3.5 py-2 font-raport-oregano text-[#1E1E1E]"
-              style={{ fontSize: '11pt', lineHeight: '1.4', letterSpacing: '0.01em' }}
+              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              style={{
+                fontSize: isNarrow ? '10.4pt' : '11pt',
+                lineHeight: '1.4',
+                letterSpacing: '0.01em',
+              }}
             >
               {renderParagraphs(student.jatiDiriDescription)}
             </div>
@@ -455,17 +467,21 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             )}
           </div>
 
-          {/* Box 2: Literasi & STEAM — gambar langsung mengikuti teks tanpa jeda */}
+          {/* Box 2: Literasi & STEAM */}
           <div className="flex flex-col border border-[#23748C] bg-[#DCEFF4] overflow-hidden">
             <div
-              className="bg-[#23748C] text-white text-center font-raport-oregano py-1 px-2"
-              style={{ fontSize: '12.6pt', letterSpacing: '0.015em' }}
+              className={`bg-[#23748C] text-white text-center ${boxTitleFontCls} py-1 px-2`}
+              style={{ fontSize: isNarrow ? '11.6pt' : '12.6pt', letterSpacing: '0.015em' }}
             >
               Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni
             </div>
             <div
-              className="px-3.5 py-2 font-raport-oregano text-[#1E1E1E]"
-              style={{ fontSize: '11pt', lineHeight: '1.4', letterSpacing: '0.01em' }}
+              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              style={{
+                fontSize: isNarrow ? '10.4pt' : '11pt',
+                lineHeight: '1.4',
+                letterSpacing: '0.01em',
+              }}
             >
               {renderParagraphs(student.literasiSainsDescription)}
             </div>
@@ -482,17 +498,21 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
       {renderPageShell(
         3,
         <div className="flex flex-col gap-4">
-          {/* Kokurikuler — gambar langsung mengikuti teks tanpa jeda */}
+          {/* Kokurikuler */}
           <div className="flex flex-col border border-[#8E2430] bg-[#F6DEE0] overflow-hidden">
             <div
-              className="bg-[#8E2430] text-white text-center font-raport-oregano py-1 px-2"
-              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              className={`bg-[#8E2430] text-white text-center ${boxTitleFontCls} py-1 px-2`}
+              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
             >
               {student.kokurikulerTitle || 'Kokurikuler'}
             </div>
             <div
-              className="px-3.5 py-2 font-raport-oregano text-[#1E1E1E]"
-              style={{ fontSize: '11.2pt', lineHeight: '1.42', letterSpacing: '0.01em' }}
+              className={`px-3.5 py-2 ${bodyFontCls} text-[#1E1E1E]`}
+              style={{
+                fontSize: isNarrow ? '10.5pt' : '11.2pt',
+                lineHeight: '1.42',
+                letterSpacing: '0.01em',
+              }}
             >
               {renderParagraphs(student.kokurikulerDescription)}
             </div>
@@ -506,14 +526,18 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           {/* Refleksi Orang Tua/Wali */}
           <div className="flex flex-col border border-[#E67E22] bg-[#FCE8D5] overflow-hidden">
             <div
-              className="bg-[#E67E22] text-white text-center font-raport-oregano py-1"
-              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              className={`bg-[#E67E22] text-white text-center ${boxTitleFontCls} py-1`}
+              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
             >
               Refleksi Orang Tua/Wali
             </div>
             <div
-              className="flex flex-col divide-y divide-[#F0BE90] font-raport-oregano text-[#1E1E1E]"
-              style={{ fontSize: '11pt', lineHeight: '1.38', letterSpacing: '0.01em' }}
+              className={`flex flex-col divide-y divide-[#F0BE90] ${bodyFontCls} text-[#1E1E1E]`}
+              style={{
+                fontSize: isNarrow ? '10.4pt' : '11pt',
+                lineHeight: '1.38',
+                letterSpacing: '0.01em',
+              }}
             >
               {[
                 { num: '1.', q: student.refleksiOrtu.pertanyaan1, a: student.refleksiOrtu.jawaban1 },
@@ -528,7 +552,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                     style={{ minHeight: '34mm' }}
                   >
                     <div className="flex gap-2">
-                      <span className="shrink-0 font-raport-gosmick font-bold text-[10pt]">
+                      <span className={`shrink-0 ${headingFontCls} font-bold text-[10pt]`}>
                         {item.num}
                       </span>
                       <div>
@@ -554,14 +578,18 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
           {/* Informasi Mengenai Perkembangan Anak */}
           <div className="border border-[#4F7932] bg-[#D6E8CE] overflow-hidden">
             <div
-              className="bg-[#4F7932] text-white text-center font-raport-oregano py-1"
-              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              className={`bg-[#4F7932] text-white text-center ${boxTitleFontCls} py-1`}
+              style={{ fontSize: isNarrow ? '12pt' : '13pt', letterSpacing: '0.015em' }}
             >
               Informasi Mengenai Perkembangan Anak
             </div>
             <div
-              className="px-3.5 py-2.5 font-raport-oregano text-[#1E1E1E]"
-              style={{ fontSize: '11.3pt', lineHeight: '1.45', letterSpacing: '0.01em' }}
+              className={`px-3.5 py-2.5 ${bodyFontCls} text-[#1E1E1E]`}
+              style={{
+                fontSize: isNarrow ? '10.6pt' : '11.3pt',
+                lineHeight: '1.45',
+                letterSpacing: '0.01em',
+              }}
             >
               {renderParagraphs(student.informasiPerkembanganDescription)}
             </div>
@@ -573,14 +601,14 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             style={{ marginTop: '8mm' }}
           >
             <div
-              className="bg-[#8D877E] text-white text-center font-raport-oregano py-1"
-              style={{ fontSize: '12.5pt', letterSpacing: '0.015em' }}
+              className={`bg-[#8D877E] text-white text-center ${boxTitleFontCls} py-1`}
+              style={{ fontSize: isNarrow ? '11.8pt' : '12.5pt', letterSpacing: '0.015em' }}
             >
               Ketidakhadiran
             </div>
             <table className="w-full border-collapse text-[#1E1E1E]">
               <thead>
-                <tr className="border-b border-[#B8B2A9] bg-[#F5F3F0] font-raport-gosmick">
+                <tr className={`border-b border-[#B8B2A9] bg-[#F5F3F0] ${headingFontCls}`}>
                   <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">Sakit</th>
                   <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">Izin</th>
                   <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">
@@ -588,15 +616,15 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody className="font-raport-oregano">
+              <tbody className={bodyFontCls}>
                 <tr>
-                  <td className="px-3 py-1.5 text-[11pt]">
+                  <td className="px-3 py-1.5 text-[10.8pt]">
                     {student.ketidakhadiran.sakit || '0 Hari'}
                   </td>
-                  <td className="px-3 py-1.5 text-[11pt]">
+                  <td className="px-3 py-1.5 text-[10.8pt]">
                     {student.ketidakhadiran.izin || '0 Hari'}
                   </td>
-                  <td className="px-3 py-1.5 text-[11pt]">
+                  <td className="px-3 py-1.5 text-[10.8pt]">
                     {student.ketidakhadiran.tanpaKeterangan || '0 Hari'}
                   </td>
                 </tr>
@@ -606,10 +634,10 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
 
           {/* Blok Tanda Tangan */}
           <div
-            className="px-2 font-raport-oregano text-[#1E1E1E]"
+            className={`px-2 ${bodyFontCls} text-[#1E1E1E]`}
             style={{
               marginTop: '12mm',
-              fontSize: '12pt',
+              fontSize: isNarrow ? '11pt' : '12pt',
               lineHeight: '1.38',
             }}
           >
@@ -618,8 +646,10 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 <div className="invisible">.</div>
                 <div>Orang Tua/Wali</div>
                 <div style={{ height: '19mm' }} />
-                <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
-                  {student.identity.namaAyah || student.identity.namaIbu || '.........................'}
+                <div className={`${headingFontCls} font-bold underline uppercase text-[10.5pt]`}>
+                  {student.identity.namaAyah ||
+                    student.identity.namaIbu ||
+                    '.........................'}
                 </div>
               </div>
 
@@ -627,10 +657,10 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 <div>{school.tempatTanggal}</div>
                 <div>Guru Kelas,</div>
                 <div style={{ height: '19mm' }} />
-                <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
+                <div className={`${headingFontCls} font-bold underline uppercase text-[10.5pt]`}>
                   {school.namaGuruKelas}
                 </div>
-                <div className="font-raport-gosmick text-[9.5pt]">{school.nipGuruKelas || '-'}</div>
+                <div className={`${headingFontCls} text-[9.5pt]`}>{school.nipGuruKelas || '-'}</div>
               </div>
             </div>
 
@@ -640,10 +670,12 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 Kepala {school.jenjang.includes('TK') ? 'TK' : school.jenjang} {school.namaSekolah}
               </div>
               <div style={{ height: '19mm' }} />
-              <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
+              <div className={`${headingFontCls} font-bold underline uppercase text-[10.5pt]`}>
                 {school.namaKepalaSekolah}
               </div>
-              <div className="font-raport-gosmick text-[9.5pt]">{school.nipKepalaSekolah || '-'}</div>
+              <div className={`${headingFontCls} text-[9.5pt]`}>
+                {school.nipKepalaSekolah || '-'}
+              </div>
             </div>
           </div>
         </div>,

@@ -2,10 +2,11 @@ import React from 'react';
 import { Upload, X } from 'lucide-react';
 import {
   PAPER_DIMENSIONS_MM,
+  type FontPreset,
   type PageSettings,
   type SchoolProfile,
 } from '../types/raport';
-import { compressImageFile } from '../utils/mediaAndPdf';
+import { resizeImageToSlot } from '../utils/mediaAndPdf';
 import { DefaultSchoolEmblem } from './RaportDecorations';
 
 interface PaperAndSchoolPanelProps {
@@ -32,7 +33,7 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFile(file, 512, 0.9);
+      const dataUrl = await resizeImageToSlot(file, 420, 420, 'contain', 0.92);
       onSchoolChange({ ...school, logoDataUrl: dataUrl });
     } catch {
       // Ignore invalid image silently
@@ -220,11 +221,40 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
           </p>
         </div>
 
-        <div className="p-3 rounded-md border border-slate-200 bg-white space-y-1 text-xs text-slate-600">
-          <div className="font-medium text-slate-800">Font Template Raport</div>
-          <div>
-            Isi & judul kotak: <span className="font-mono-tabular">Oregano-Regular</span> · Subjudul
-            & nama: <span className="font-mono-tabular">GosmickSans</span>
+        <div className="space-y-2">
+          <div className="text-xs font-medium text-slate-700">Pilihan Font Raport</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                {
+                  id: 'template' as FontPreset,
+                  title: 'Template Asli',
+                  desc: 'Oregano & GosmickSans',
+                },
+                {
+                  id: 'arial-narrow' as FontPreset,
+                  title: 'Arial Narrow',
+                  desc: 'Rapi, ramping & resmi',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = (pageSettings.fontPreset || 'template') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onPageSettingsChange({ ...pageSettings, fontPreset: opt.id })}
+                  className={`p-2.5 text-left rounded-md border transition-colors cursor-pointer ${
+                    active
+                      ? 'border-amber-700 bg-amber-50/70 text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{opt.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -308,9 +338,26 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
       <section className="space-y-3 border-t border-slate-200 pt-4">
         <label className="flex items-center justify-between gap-3 cursor-pointer">
           <div>
+            <div className="text-sm font-medium text-slate-900">Garis Tepi Halaman</div>
+            <div className="text-xs text-slate-500">
+              Tampilkan atau sembunyikan bingkai persegi di tepi kertas (PDF & DOCX)
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={pageSettings.showBorder}
+            onChange={(e) =>
+              onPageSettingsChange({ ...pageSettings, showBorder: e.target.checked })
+            }
+            className="w-4 h-4 accent-amber-700 cursor-pointer"
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
             <div className="text-sm font-medium text-slate-900">Ornamen Gambar Sudut</div>
             <div className="text-xs text-slate-500">
-              Nonaktif secara bawaan agar bersih; garis tepi halaman tetap dipertahankan
+              Motif ilustrasi warna di sudut halaman pada pratinjau & ekspor PDF
             </div>
           </div>
           <input
@@ -325,12 +372,11 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
       </section>
 
       <section className="p-3.5 rounded-md border border-slate-200 bg-slate-50 space-y-2 text-xs text-slate-600">
-        <div className="font-semibold text-slate-800">Ekspor PDF & DOCX</div>
+        <div className="font-semibold text-slate-800">Penyesuaian Otomatis Gambar & DOCX</div>
         <p>
-          File <strong>DOCX</strong> menggunakan ukuran kertas F4, bingkai batas halaman, spasi,
-          serta penamaan font <span className="font-mono-tabular">Oregano</span> dan{' '}
-          <span className="font-mono-tabular">GosmickSans</span> agar tetap identik saat dibuka di
-          Microsoft Word atau LibreOffice.
+          Setiap foto yang diunggah (baik ukuran kecil maupun besar) otomatis diubah ukurannya agar
+          pas pada slot masing-masing. File <strong>DOCX</strong> menyimpan pengaturan kertas F4,
+          margin, garis tepi, serta pilihan font Anda.
         </p>
       </section>
     </div>
