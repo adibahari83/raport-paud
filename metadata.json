@@ -1,0 +1,6 @@
+{
+  "name": "SiRaport PAUD — Studio Raport TK Kurikulum Merdeka",
+  "description": "Aplikasi penyusun raport TK/PAUD Kurikulum Merdeka dengan bantuan AI untuk deskripsi capaian siswa dan ekspor PDF otomatis ukuran F4 & A4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

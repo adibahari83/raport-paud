@@ -1,0 +1,914 @@
+import React, { useState } from 'react';
+import { Loader2, Sparkles, Upload, X } from 'lucide-react';
+import { type RaportStudentRecord } from '../types/raport';
+import { compressImageFile, dataUrlToInlinePart } from '../utils/mediaAndPdf';
+import { PhotoUploader } from './PhotoUploader';
+
+type SectionKey =
+  | 'nilaiAgama'
+  | 'jatiDiri'
+  | 'literasiSains'
+  | 'kokurikuler'
+  | 'informasiPerkembangan';
+
+interface StudentFormEditorProps {
+  mode: 'identitas' | 'penilaian';
+  student: RaportStudentRecord;
+  onChange: (updated: RaportStudentRecord) => void;
+}
+
+const INPUT_CLS =
+  'w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-600/30 focus:border-amber-700';
+
+const LABEL_CLS = 'block text-xs font-medium text-slate-700 mb-1';
+
+export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
+  mode,
+  student,
+  onChange,
+}) => {
+  const [loadingSection, setLoadingSection] = useState<SectionKey | 'all' | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuccessMsg, setAiSuccessMsg] = useState<string | null>(null);
+
+  const updateIdentity = (patch: Partial<RaportStudentRecord['identity']>) => {
+    onChange({
+      ...student,
+      updatedAt: new Date().toISOString(),
+      identity: { ...student.identity, ...patch },
+    });
+  };
+
+  const updateHealth = (patch: Partial<RaportStudentRecord['healthMeta']>) => {
+    onChange({
+      ...student,
+      updatedAt: new Date().toISOString(),
+      healthMeta: { ...student.healthMeta, ...patch },
+    });
+  };
+
+  const handlePassportUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 800, 0.88);
+      updateIdentity({ fotoSiswa: dataUrl });
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Gagal memuat pas foto.');
+    }
+    e.target.value = '';
+  };
+
+  const callGenerateApi = async (
+    sectionType: SectionKey,
+    currentRecord: RaportStudentRecord,
+  ): Promise<RaportStudentRecord> => {
+    let briefNotes = '';
+    let photos: string[] = [];
+
+    if (sectionType === 'nilaiAgama') {
+      briefNotes = currentRecord.nilaiAgamaNotes;
+      photos = currentRecord.nilaiAgamaPhotos;
+    } else if (sectionType === 'jatiDiri') {
+      briefNotes = currentRecord.jatiDiriNotes;
+      photos = currentRecord.jatiDiriPhotos;
+    } else if (sectionType === 'literasiSains') {
+      briefNotes = currentRecord.literasiSainsNotes;
+      photos = currentRecord.literasiSainsPhotos;
+    } else if (sectionType === 'kokurikuler') {
+      briefNotes = currentRecord.kokurikulerNotes;
+      photos = currentRecord.kokurikulerPhotos;
+    } else {
+      briefNotes = currentRecord.informasiPerkembanganNotes;
+    }
+
+    const images = photos
+      .map(dataUrlToInlinePart)
+      .filter((item): item is { mimeType: string; data: string } => item !== null);
+
+    const res = await fetch('/api/ai/generate-section', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sectionType,
+        studentName: currentRecord.identity.namaAnak,
+        nickname: currentRecord.identity.namaPanggilan,
+        ageGroup: currentRecord.healthMeta.kelas,
+        semester: currentRecord.healthMeta.semester,
+        briefNotes,
+        kokurikulerTitle: currentRecord.kokurikulerTitle,
+        aspectTitles: currentRecord.nilaiAgamaAspects.map((a) => a.aspek),
+        images,
+        existingContext:
+          sectionType === 'informasiPerkembangan'
+            ? {
+                nilaiAgamaSummary: currentRecord.nilaiAgamaAspects
+                  .map((a) => `${a.aspek}: ${a.deskripsi}`)
+                  .join(' '),
+                jatiDiri: currentRecord.jatiDiriDescription,
+                literasiSains: currentRecord.literasiSainsDescription,
+                kokurikuler: currentRecord.kokurikulerDescription,
+              }
+            : undefined,
+      }),
+    });
+
+    const payload = await res.json();
+    if (!res.ok) {
+      throw new Error(payload?.error || 'Gagal menghubungi layanan AI.');
+    }
+
+    const next = { ...currentRecord, updatedAt: new Date().toISOString() };
+    if (sectionType === 'nilaiAgama' && Array.isArray(payload.descriptions)) {
+      next.nilaiAgamaAspects = currentRecord.nilaiAgamaAspects.map((item, idx) => ({
+        ...item,
+        deskripsi: payload.descriptions[idx] || item.deskripsi,
+      }));
+    } else if (sectionType === 'jatiDiri' && typeof payload.text === 'string') {
+      next.jatiDiriDescription = payload.text;
+    } else if (sectionType === 'literasiSains' && typeof payload.text === 'string') {
+      next.literasiSainsDescription = payload.text;
+    } else if (sectionType === 'kokurikuler' && typeof payload.text === 'string') {
+      next.kokurikulerDescription = payload.text;
+    } else if (sectionType === 'informasiPerkembangan' && typeof payload.text === 'string') {
+      next.informasiPerkembanganDescription = payload.text;
+    }
+    return next;
+  };
+
+  const handleGenerateOne = async (sectionType: SectionKey) => {
+    setAiError(null);
+    setAiSuccessMsg(null);
+    setLoadingSection(sectionType);
+    try {
+      const updated = await callGenerateApi(sectionType, student);
+      onChange(updated);
+      setAiSuccessMsg('Deskripsi AI berhasil dibuat dan diterapkan ke pratinjau.');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Terjadi kesalahan saat memanggil AI.');
+    } finally {
+      setLoadingSection(null);
+    }
+  };
+
+  const handleGenerateAll = async () => {
+    setAiError(null);
+    setAiSuccessMsg(null);
+    setLoadingSection('all');
+    let working = student;
+    try {
+      const targets: SectionKey[] = ['nilaiAgama', 'jatiDiri', 'literasiSains', 'kokurikuler'];
+      for (const sec of targets) {
+        const hasInput =
+          (sec === 'nilaiAgama' &&
+            (working.nilaiAgamaNotes.trim() || working.nilaiAgamaPhotos.length > 0)) ||
+          (sec === 'jatiDiri' &&
+            (working.jatiDiriNotes.trim() || working.jatiDiriPhotos.length > 0)) ||
+          (sec === 'literasiSains' &&
+            (working.literasiSainsNotes.trim() || working.literasiSainsPhotos.length > 0)) ||
+          (sec === 'kokurikuler' &&
+            (working.kokurikulerNotes.trim() || working.kokurikulerPhotos.length > 0));
+        if (hasInput) {
+          working = await callGenerateApi(sec, working);
+          onChange(working);
+        }
+      }
+      working = await callGenerateApi('informasiPerkembangan', working);
+      onChange(working);
+      setAiSuccessMsg('Seluruh bagian yang memiliki foto/catatan telah diperbarui oleh AI.');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Sebagian proses AI gagal.');
+    } finally {
+      setLoadingSection(null);
+    }
+  };
+
+  if (mode === 'identitas') {
+    return (
+      <div className="space-y-6">
+        {/* Pas Foto */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
+            Pas Foto & Biodata Anak (Halaman 1)
+          </h3>
+
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-20 border border-slate-300 rounded bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+              {student.identity.fotoSiswa ? (
+                <img
+                  src={student.identity.fotoSiswa}
+                  alt="Pas foto siswa"
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="text-[10px] text-slate-400 text-center px-1">3×4</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-md text-slate-700 hover:bg-slate-50 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Unggah Pas Foto</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handlePassportUpload}
+                />
+              </label>
+              {student.identity.fotoSiswa && (
+                <button
+                  type="button"
+                  onClick={() => updateIdentity({ fotoSiswa: '' })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className={LABEL_CLS}>Nama Lengkap Anak</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.namaAnak}
+                onChange={(e) => updateIdentity({ namaAnak: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Nama Panggilan (dipakai AI)</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.namaPanggilan}
+                onChange={(e) => updateIdentity({ namaPanggilan: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Jenis Kelamin</label>
+              <select
+                className={INPUT_CLS}
+                value={student.identity.jenisKelamin}
+                onChange={(e) => updateIdentity({ jenisKelamin: e.target.value })}
+              >
+                <option value="Perempuan">Perempuan</option>
+                <option value="Laki-laki">Laki-laki</option>
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLS}>NIK</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={student.identity.nik}
+                onChange={(e) => updateIdentity({ nik: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>NISN / NIS</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={student.identity.nisn}
+                onChange={(e) => updateIdentity({ nisn: e.target.value })}
+              />
+            </div>
+            <div className="col-span-2">
+              <label className={LABEL_CLS}>Tempat, Tanggal Lahir</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.tempatTanggalLahir}
+                onChange={(e) => updateIdentity({ tempatTanggalLahir: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Agama</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.agama}
+                onChange={(e) => updateIdentity({ agama: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Anak ke</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.anakKe}
+                onChange={(e) => updateIdentity({ anakKe: e.target.value })}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Orang Tua & Alamat */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
+            Orang Tua / Wali & Alamat
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL_CLS}>Nama Ayah</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.namaAyah}
+                onChange={(e) => updateIdentity({ namaAyah: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Nama Ibu</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.namaIbu}
+                onChange={(e) => updateIdentity({ namaIbu: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Pekerjaan Ayah</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.pekerjaanAyah}
+                onChange={(e) => updateIdentity({ pekerjaanAyah: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Pekerjaan Ibu</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.pekerjaanIbu}
+                onChange={(e) => updateIdentity({ pekerjaanIbu: e.target.value })}
+              />
+            </div>
+            <div className="col-span-2">
+              <label className={LABEL_CLS}>Nomor HP Orang Tua</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={student.identity.nomorHp}
+                onChange={(e) => updateIdentity({ nomorHp: e.target.value })}
+              />
+            </div>
+            <div className="col-span-2">
+              <label className={LABEL_CLS}>Nama Jalan / Dusun / Desa</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.jalanDesa}
+                onChange={(e) => updateIdentity({ jalanDesa: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Kecamatan</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.kecamatan}
+                onChange={(e) => updateIdentity({ kecamatan: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Kabupaten / Kota</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.kabupatenKota}
+                onChange={(e) => updateIdentity({ kabupatenKota: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Provinsi</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.identity.provinsi}
+                onChange={(e) => updateIdentity({ provinsi: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Kode Pos</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={student.identity.kodePos}
+                onChange={(e) => updateIdentity({ kodePos: e.target.value })}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Data Kelas & Kesehatan */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
+            Data Kelas & Kesehatan (Halaman 2)
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL_CLS}>Kelas / Kelompok</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.kelas}
+                onChange={(e) => updateHealth({ kelas: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Fase</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.fase}
+                onChange={(e) => updateHealth({ fase: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Tahun Ajaran</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.tahunAjaran}
+                onChange={(e) => updateHealth({ tahunAjaran: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Semester</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.semester}
+                onChange={(e) => updateHealth({ semester: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Tinggi Badan</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.tinggiBadan}
+                onChange={(e) => updateHealth({ tinggiBadan: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Berat Badan</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.beratBadan}
+                onChange={(e) => updateHealth({ beratBadan: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Mata</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.mata}
+                onChange={(e) => updateHealth({ mata: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Hidung</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.hidung}
+                onChange={(e) => updateHealth({ hidung: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Telinga</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.telinga}
+                onChange={(e) => updateHealth({ telinga: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Gigi</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={student.healthMeta.gigi}
+                onChange={(e) => updateHealth({ gigi: e.target.value })}
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-7">
+      {/* Batch AI Assistant Header */}
+      <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50/70 space-y-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Asisten Penilaian AI (Foto + Catatan Singkat)
+            </h3>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Unggah foto kegiatan dan tulis poin singkat capaian siswa, lalu klik buat deskripsi
+              untuk menyusun narasi Kurikulum Merdeka secara otomatis.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={loadingSection !== null}
+          onClick={handleGenerateAll}
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-md transition-colors disabled:opacity-60 cursor-pointer"
+        >
+          {loadingSection === 'all' ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Menyusun semua deskripsi...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Buat Semua Deskripsi Sekaligus dengan AI</span>
+            </>
+          )}
+        </button>
+
+        {aiError && (
+          <div className="p-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md">
+            {aiError}
+          </div>
+        )}
+        {aiSuccessMsg && (
+          <div className="p-2.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md">
+            {aiSuccessMsg}
+          </div>
+        )}
+      </div>
+
+      {/* 1. Nilai Agama dan Budi Pekerti */}
+      <section className="space-y-3 border-b border-slate-200 pb-6">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">
+            1. Nilai Agama & Budi Pekerti (Hal. 2)
+          </h3>
+          <button
+            type="button"
+            disabled={loadingSection !== null}
+            onClick={() => handleGenerateOne('nilaiAgama')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingSection === 'nilaiAgama' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>Buat Deskripsi AI</span>
+          </button>
+        </div>
+
+        <PhotoUploader
+          label="Foto Kegiatan Nilai Agama (maks. 3)"
+          photos={student.nilaiAgamaPhotos}
+          onChange={(next) => onChange({ ...student, nilaiAgamaPhotos: next })}
+        />
+
+        <div>
+          <label className={LABEL_CLS}>Catatan Singkat Guru (untuk bahan AI)</label>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Misal: Tertib berdoa sebelum belajar, hafal surat Al-Ikhlas, sopan bersalaman dengan guru..."
+            value={student.nilaiAgamaNotes}
+            onChange={(e) => onChange({ ...student, nilaiAgamaNotes: e.target.value })}
+          />
+        </div>
+
+        <div className="space-y-2.5 pt-1">
+          {student.nilaiAgamaAspects.map((item, idx) => (
+            <div key={item.id} className="space-y-1">
+              <input
+                type="text"
+                className="w-full px-2.5 py-1 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded"
+                value={item.aspek}
+                onChange={(e) => {
+                  const next = [...student.nilaiAgamaAspects];
+                  next[idx] = { ...item, aspek: e.target.value };
+                  onChange({ ...student, nilaiAgamaAspects: next });
+                }}
+              />
+              <textarea
+                rows={2}
+                className={INPUT_CLS}
+                value={item.deskripsi}
+                onChange={(e) => {
+                  const next = [...student.nilaiAgamaAspects];
+                  next[idx] = { ...item, deskripsi: e.target.value };
+                  onChange({ ...student, nilaiAgamaAspects: next });
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. Jati Diri */}
+      <section className="space-y-3 border-b border-slate-200 pb-6">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">2. Jati Diri (Hal. 3)</h3>
+          <button
+            type="button"
+            disabled={loadingSection !== null}
+            onClick={() => handleGenerateOne('jatiDiri')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingSection === 'jatiDiri' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>Buat Deskripsi AI</span>
+          </button>
+        </div>
+
+        <PhotoUploader
+          label="Foto Kegiatan Jati Diri (maks. 3)"
+          photos={student.jatiDiriPhotos}
+          onChange={(next) => onChange({ ...student, jatiDiriPhotos: next })}
+        />
+
+        <div>
+          <label className={LABEL_CLS}>Catatan Singkat Guru</label>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Misal: Mandiri memakai sepatu, berani tampil bercerita, mau antre dan berbagi mainan..."
+            value={student.jatiDiriNotes}
+            onChange={(e) => onChange({ ...student, jatiDiriNotes: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Narasi Jati Diri (hasil cetak)</label>
+          <textarea
+            rows={5}
+            className={INPUT_CLS}
+            value={student.jatiDiriDescription}
+            onChange={(e) => onChange({ ...student, jatiDiriDescription: e.target.value })}
+          />
+        </div>
+      </section>
+
+      {/* 3. Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni */}
+      <section className="space-y-3 border-b border-slate-200 pb-6">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">
+            3. Literasi & STEAM (Hal. 3)
+          </h3>
+          <button
+            type="button"
+            disabled={loadingSection !== null}
+            onClick={() => handleGenerateOne('literasiSains')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingSection === 'literasiSains' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>Buat Deskripsi AI</span>
+          </button>
+        </div>
+
+        <PhotoUploader
+          label="Foto Kegiatan Literasi, Matematika & Seni (maks. 3)"
+          photos={student.literasiSainsPhotos}
+          onChange={(next) => onChange({ ...student, literasiSainsPhotos: next })}
+        />
+
+        <div>
+          <label className={LABEL_CLS}>Catatan Singkat Guru</label>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Misal: Mengenali huruf vokal, menghitung balok 1-15, antusias eksperimen sains dan melukis..."
+            value={student.literasiSainsNotes}
+            onChange={(e) => onChange({ ...student, literasiSainsNotes: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Narasi Literasi, Matematika, Sains & Seni (hasil cetak)</label>
+          <textarea
+            rows={5}
+            className={INPUT_CLS}
+            value={student.literasiSainsDescription}
+            onChange={(e) => onChange({ ...student, literasiSainsDescription: e.target.value })}
+          />
+        </div>
+      </section>
+
+      {/* 4. Kokurikuler */}
+      <section className="space-y-3 border-b border-slate-200 pb-6">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">4. Kokurikuler (Hal. 4)</h3>
+          <button
+            type="button"
+            disabled={loadingSection !== null}
+            onClick={() => handleGenerateOne('kokurikuler')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingSection === 'kokurikuler' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>Buat Deskripsi AI</span>
+          </button>
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Judul Kegiatan / Projek Kokurikuler</label>
+          <input
+            type="text"
+            className={INPUT_CLS}
+            value={student.kokurikulerTitle}
+            onChange={(e) => onChange({ ...student, kokurikulerTitle: e.target.value })}
+          />
+        </div>
+
+        <PhotoUploader
+          label="Foto Kegiatan Kokurikuler (maks. 3)"
+          photos={student.kokurikulerPhotos}
+          onChange={(next) => onChange({ ...student, kokurikulerPhotos: next })}
+        />
+
+        <div>
+          <label className={LABEL_CLS}>Catatan Singkat Guru</label>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Misal: Cooking class membuat kue sehat, mencuci tangan, mengaduk adonan bersama kelompok..."
+            value={student.kokurikulerNotes}
+            onChange={(e) => onChange({ ...student, kokurikulerNotes: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Narasi Kokurikuler (hasil cetak)</label>
+          <textarea
+            rows={4}
+            className={INPUT_CLS}
+            value={student.kokurikulerDescription}
+            onChange={(e) => onChange({ ...student, kokurikulerDescription: e.target.value })}
+          />
+        </div>
+      </section>
+
+      {/* 5. Informasi Perkembangan Anak + Ketidakhadiran + Refleksi Opsional */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">
+            5. Ringkasan Perkembangan & Kehadiran (Hal. 5)
+          </h3>
+          <button
+            type="button"
+            disabled={loadingSection !== null}
+            onClick={() => handleGenerateOne('informasiPerkembangan')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {loadingSection === 'informasiPerkembangan' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>Buat Ringkasan AI</span>
+          </button>
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Catatan Penekanan / Rekomendasi Guru</label>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Misal: Aktif & percaya diri, perlu latihan mengelola emosi saat kecewa, siap ke jenjang berikutnya."
+            value={student.informasiPerkembanganNotes}
+            onChange={(e) =>
+              onChange({ ...student, informasiPerkembanganNotes: e.target.value })
+            }
+          />
+        </div>
+
+        <div>
+          <label className={LABEL_CLS}>Informasi Mengenai Perkembangan Anak (hasil cetak)</label>
+          <textarea
+            rows={4}
+            className={INPUT_CLS}
+            value={student.informasiPerkembanganDescription}
+            onChange={(e) =>
+              onChange({ ...student, informasiPerkembanganDescription: e.target.value })
+            }
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5 pt-1">
+          <div>
+            <label className={LABEL_CLS}>Sakit</label>
+            <input
+              type="text"
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={student.ketidakhadiran.sakit}
+              onChange={(e) =>
+                onChange({
+                  ...student,
+                  ketidakhadiran: { ...student.ketidakhadiran, sakit: e.target.value },
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Izin</label>
+            <input
+              type="text"
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={student.ketidakhadiran.izin}
+              onChange={(e) =>
+                onChange({
+                  ...student,
+                  ketidakhadiran: { ...student.ketidakhadiran, izin: e.target.value },
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Tanpa Keterangan</label>
+            <input
+              type="text"
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={student.ketidakhadiran.tanpaKeterangan}
+              onChange={(e) =>
+                onChange({
+                  ...student,
+                  ketidakhadiran: {
+                    ...student.ketidakhadiran,
+                    tanpaKeterangan: e.target.value,
+                  },
+                })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-200 space-y-2.5">
+          <p className="text-xs font-medium text-slate-700">
+            Refleksi Orang Tua/Wali (opsional — kosongkan jika diisi manual di kertas)
+          </p>
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Isi jawaban poin 1 (opsional)..."
+            value={student.refleksiOrtu.jawaban1}
+            onChange={(e) =>
+              onChange({
+                ...student,
+                refleksiOrtu: { ...student.refleksiOrtu, jawaban1: e.target.value },
+              })
+            }
+          />
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Isi jawaban poin 2 (opsional)..."
+            value={student.refleksiOrtu.jawaban2}
+            onChange={(e) =>
+              onChange({
+                ...student,
+                refleksiOrtu: { ...student.refleksiOrtu, jawaban2: e.target.value },
+              })
+            }
+          />
+          <textarea
+            rows={2}
+            className={INPUT_CLS}
+            placeholder="Isi jawaban poin 3 (opsional)..."
+            value={student.refleksiOrtu.jawaban3}
+            onChange={(e) =>
+              onChange({
+                ...student,
+                refleksiOrtu: { ...student.refleksiOrtu, jawaban3: e.target.value },
+              })
+            }
+          />
+        </div>
+      </section>
+    </div>
+  );
+};

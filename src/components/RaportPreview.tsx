@@ -1,0 +1,652 @@
+import React from 'react';
+import {
+  PAPER_DIMENSIONS_MM,
+  type PageSettings,
+  type RaportStudentRecord,
+  type SchoolProfile,
+} from '../types/raport';
+import { DefaultSchoolEmblem, PageFrameDecorations } from './RaportDecorations';
+
+interface RaportPreviewProps {
+  school: SchoolProfile;
+  pageSettings: PageSettings;
+  student: RaportStudentRecord;
+  zoom: number;
+  pageRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
+}
+
+const PhotoSlotGrid: React.FC<{
+  photos: string[];
+  emptyLabel?: string;
+}> = ({ photos, emptyLabel = 'Belum ada foto kegiatan' }) => {
+  const heightStyle = '32mm';
+  if (photos.length === 0) {
+    return (
+      <div
+        className="mt-2 flex items-center justify-center border border-dashed border-slate-300 bg-white/60 text-[10px] text-slate-400 font-raport-sans"
+        style={{ height: heightStyle }}
+      >
+        {emptyLabel}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 grid grid-cols-3 gap-2.5">
+      {photos.slice(0, 3).map((src, idx) => (
+        <div
+          key={idx}
+          className="overflow-hidden border border-slate-300 bg-white flex items-center justify-center"
+          style={{ height: heightStyle }}
+        >
+          <img
+            src={src}
+            alt={`Dokumentasi kegiatan ${idx + 1}`}
+            className="w-full h-full object-cover"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const RaportPreview: React.FC<RaportPreviewProps> = ({
+  school,
+  pageSettings,
+  student,
+  zoom,
+  pageRefs,
+}) => {
+  const dims = PAPER_DIMENSIONS_MM.F4;
+  const { margins, showDecorations } = pageSettings;
+
+  // CSS standard 96dpi mm to px conversion for outer scaled wrapper dimensions
+  const MM_TO_PX = 96 / 25.4;
+  const pageWidthPx = dims.width * MM_TO_PX;
+  const pageHeightPx = dims.height * MM_TO_PX;
+
+  // Inner content padding sits cleanly inside the peach border frame
+  const contentStyle: React.CSSProperties = {
+    paddingTop: `${margins.top + 4}mm`,
+    paddingRight: `${margins.right + 5}mm`,
+    paddingBottom: `${margins.bottom + 4}mm`,
+    paddingLeft: `${margins.left + 5}mm`,
+  };
+
+  const renderPageShell = (pageIndex: number, children: React.ReactNode) => (
+    <div
+      key={pageIndex}
+      className="raport-page-wrapper relative mx-auto mb-8 last:mb-0 shadow-[0_8px_30px_rgba(15,23,42,0.12)] print:shadow-none print:mb-0"
+      style={{
+        width: `${pageWidthPx * zoom}px`,
+        height: `${pageHeightPx * zoom}px`,
+      }}
+    >
+      <div
+        ref={(el) => {
+          pageRefs.current[pageIndex] = el;
+        }}
+        className="raport-page-sheet relative bg-white text-[#1E1E1E] overflow-hidden select-text"
+        style={{
+          width: `${dims.width}mm`,
+          height: `${dims.height}mm`,
+          transform: `scale(${zoom})`,
+          transformOrigin: 'top left',
+        }}
+      >
+        <PageFrameDecorations
+          showDecorations={showDecorations}
+          marginTopMm={margins.top}
+          marginRightMm={margins.right}
+          marginBottomMm={margins.bottom}
+          marginLeftMm={margins.left}
+        />
+        <div className="relative z-10 w-full h-full flex flex-col" style={contentStyle}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+
+  const identityRows: Array<{ label: string; value: string; indent?: boolean }> = [
+    { label: '1.   Nama Anak', value: student.identity.namaAnak },
+    { label: 'Nama Panggilan', value: student.identity.namaPanggilan, indent: true },
+    { label: '2.   NIK', value: student.identity.nik },
+    { label: '3.   NISN/NIS', value: student.identity.nisn || '-' },
+    { label: '4.   Jenis Kelamin', value: student.identity.jenisKelamin },
+    { label: '5.   Tempat, Tanggal Lahir', value: student.identity.tempatTanggalLahir },
+    { label: '6.   Agama', value: student.identity.agama },
+    { label: '7.   Anak ke', value: student.identity.anakKe },
+    { label: '8.   Orang Tua/Wali', value: '' },
+    { label: 'Nama Ayah', value: student.identity.namaAyah, indent: true },
+    { label: 'Nama Ibu', value: student.identity.namaIbu, indent: true },
+    { label: 'Nomor HP', value: student.identity.nomorHp, indent: true },
+    { label: '9.   Pekerjaan Orang Tua/Wali', value: '' },
+    { label: 'Ayah', value: student.identity.pekerjaanAyah, indent: true },
+    { label: 'Ibu', value: student.identity.pekerjaanIbu, indent: true },
+    { label: '10.  Alamat Orang Tua/Wali', value: '' },
+    { label: 'Nama Jalan/Desa', value: student.identity.jalanDesa, indent: true },
+    { label: 'Kecamatan', value: student.identity.kecamatan, indent: true },
+    { label: 'Kabupaten/Kota', value: student.identity.kabupatenKota, indent: true },
+    { label: 'Provinsi', value: student.identity.provinsi, indent: true },
+    { label: 'Kode Pos', value: student.identity.kodePos, indent: true },
+  ];
+
+  const renderParagraphs = (text: string) => {
+    const blocks = text
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (blocks.length === 0) {
+      return (
+        <p className="text-slate-400 italic">
+          Deskripsi belum diisi. Gunakan editor atau tombol AI di panel kiri untuk menyusun narasi.
+        </p>
+      );
+    }
+    return blocks.map((para, i) => (
+      <p key={i} className={i > 0 ? 'mt-3' : ''}>
+        {para}
+      </p>
+    ));
+  };
+
+  return (
+    <div className="print-container py-4">
+      {/* HALAMAN 1: DATA DIRI ANAK */}
+      {renderPageShell(
+        0,
+        <div className="flex flex-col h-full justify-between px-4">
+          <div>
+            <h1
+              className="text-center font-bold tracking-wide text-[#C25E1A] font-raport-gosmick"
+              style={{ fontSize: '15pt', marginBottom: '7mm' }}
+            >
+              DATA DIRI ANAK
+            </h1>
+
+            <div
+              className="font-raport-oregano text-[#1E1E1E]"
+              style={{
+                fontSize: '12.5pt',
+                lineHeight: '1.52',
+                letterSpacing: '0.01em',
+              }}
+            >
+              {identityRows.map((row, idx) => {
+                const isGroupHeader = row.value === '' && !row.indent && /^[89]|^10/.test(row.label);
+                return (
+                  <div key={idx} className="flex items-baseline" style={{ marginBottom: '1.2mm' }}>
+                    <div
+                      className="shrink-0 whitespace-pre"
+                      style={{
+                        width: '56mm',
+                        paddingLeft: row.indent ? '8mm' : '0',
+                      }}
+                    >
+                      {row.label}
+                    </div>
+                    {!isGroupHeader && (
+                      <>
+                        <div className="w-5 shrink-0 text-center">:</div>
+                        <div className="flex-1 font-normal break-words">{row.value || '-'}</div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Foto 3x4 & Tanda Tangan Kepala Sekolah */}
+          <div
+            className="flex items-start justify-end gap-10 pr-2"
+            style={{ marginBottom: '22mm' }}
+          >
+            <div
+              className="border border-slate-700 bg-white flex items-center justify-center overflow-hidden shrink-0"
+              style={{ width: '32mm', height: '42mm' }}
+            >
+              {student.identity.fotoSiswa ? (
+                <img
+                  src={student.identity.fotoSiswa}
+                  alt={`Foto ${student.identity.namaAnak}`}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="text-[8.5pt] text-slate-300 font-raport-sans text-center px-2">
+                  Pas Foto 3×4
+                </span>
+              )}
+            </div>
+
+            <div
+              className="font-raport-oregano text-[#1E1E1E]"
+              style={{ width: '64mm', fontSize: '12pt', lineHeight: '1.36' }}
+            >
+              <div>{school.tempatTanggal}</div>
+              <div>Kepala Sekolah</div>
+              <div className="uppercase">
+                {school.jenjang.includes('TK') ? 'TK' : school.jenjang} {school.namaSekolah}
+              </div>
+              <div style={{ height: '18mm' }} />
+              <div className="font-raport-gosmick font-bold underline uppercase text-[10.8pt]">
+                {school.namaKepalaSekolah}
+              </div>
+              <div className="font-raport-gosmick text-[9.5pt]">{school.nipKepalaSekolah || '-'}</div>
+            </div>
+          </div>
+        </div>,
+      )}
+
+      {/* HALAMAN 2: KOP SEKOLAH + IDENTITAS RINGKAS + NILAI AGAMA DAN BUDI PEKERTI */}
+      {renderPageShell(
+        1,
+        <div className="flex flex-col h-full">
+          {/* Kop Surat */}
+          <div className="flex items-center gap-3 pb-2 border-b-[2.5px] border-[#9C5C24]">
+            <div className="shrink-0" style={{ width: '21mm', height: '21mm' }}>
+              {school.logoDataUrl ? (
+                <img
+                  src={school.logoDataUrl}
+                  alt="Logo Sekolah"
+                  className="w-full h-full object-contain rounded-full"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <DefaultSchoolEmblem schoolName={school.namaSekolah} />
+              )}
+            </div>
+            <div className="flex-1 text-center font-raport-serif text-[#111827] leading-tight">
+              <div className="font-bold uppercase" style={{ fontSize: '13.5pt' }}>
+                {school.jenjang}
+              </div>
+              <div className="font-bold uppercase" style={{ fontSize: '14.5pt' }}>
+                {school.namaSekolah}
+              </div>
+              <div className="font-bold" style={{ fontSize: '11.5pt' }}>
+                NPSN : {school.npsn}
+              </div>
+              <div className="font-raport-sans font-normal text-[#334155] mt-0.5" style={{ fontSize: '7.5pt' }}>
+                {school.alamat}
+              </div>
+            </div>
+          </div>
+
+          <h2
+            className="text-center font-bold tracking-wide text-[#C25E1A] font-raport-gosmick uppercase"
+            style={{
+              fontSize: '11.5pt',
+              marginTop: '3mm',
+              marginBottom: '3mm',
+            }}
+          >
+            LAPORAN HASIL BELAJAR PESERTA DIDIK
+          </h2>
+
+          {/* Identitas & Kesehatan Grid */}
+          <div
+            className="grid grid-cols-2 gap-x-5 gap-y-1 font-raport-oregano"
+            style={{ fontSize: '10.8pt', lineHeight: '1.3' }}
+          >
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Nama</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.identity.namaAnak || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Kelas</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.kelas || '-'}
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">NIK</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.identity.nik || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Fase</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.fase || '-'}
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Tahun Ajaran</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.tahunAjaran || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Semester</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.semester || '-'}
+              </div>
+            </div>
+
+            <div className="col-span-2 h-1" />
+
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Tinggi Badan</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.tinggiBadan || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Berat Badan</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.beratBadan || '-'}
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Mata</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.mata || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Hidung</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.hidung || '-'}
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Telinga</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.telinga || '-'}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="w-24 shrink-0 text-[#B45309]">Gigi</span>
+              <div className="flex-1 bg-[#E5ECD6] border border-[#D5A373] px-2 py-0.5 truncate">
+                {student.healthMeta.gigi || '-'}
+              </div>
+            </div>
+          </div>
+
+          {/* Tabel Nilai Agama dan Budi Pekerti */}
+          <div
+            className="flex-1 flex flex-col border border-[#BA9048] bg-[#FAF4E8]"
+            style={{ marginTop: '4.5mm' }}
+          >
+            <div
+              className="bg-[#BA9048] text-white text-center font-raport-oregano py-1"
+              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+            >
+              Nilai Agama dan Budi Pekerti
+            </div>
+
+            <div className="flex-1 flex flex-col justify-between">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-[#F2DFB8] border-b border-[#D6BA82] text-[#1E1E1E] font-raport-gosmick">
+                    <th
+                      className="text-center font-bold py-1.5 px-2 border-r border-[#D6BA82]"
+                      style={{ width: '34%', fontSize: '9.8pt' }}
+                    >
+                      Aspek Pembiasaan
+                    </th>
+                    <th
+                      className="text-center font-bold py-1.5 px-2"
+                      style={{ fontSize: '9.8pt' }}
+                    >
+                      Deskripsi Perkembangan Anak
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.nilaiAgamaAspects.map((item, idx) => (
+                    <tr
+                      key={item.id}
+                      className={`border-b border-[#E7D3AA] ${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
+                    >
+                      <td
+                        className="align-middle font-raport-gosmick font-bold px-2.5 py-1.5 border-r border-[#E7D3AA]"
+                        style={{ fontSize: '9.5pt', lineHeight: '1.28' }}
+                      >
+                        {item.aspek}
+                      </td>
+                      <td
+                        className="align-middle font-raport-oregano px-2.5 py-1.5"
+                        style={{ fontSize: '10.3pt', lineHeight: '1.34', letterSpacing: '0.01em' }}
+                      >
+                        {item.deskripsi || (
+                          <span className="text-slate-400 italic">Belum diisi</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="px-2.5 pb-2.5 bg-white border-t border-[#E7D3AA]">
+                <PhotoSlotGrid photos={student.nilaiAgamaPhotos} />
+              </div>
+            </div>
+          </div>
+        </div>,
+      )}
+
+      {/* HALAMAN 3: JATI DIRI + DASAR-DASAR LITERASI, MATEMATIKA, SAINS, REKAYASA, TEKNOLOGI, DAN SENI */}
+      {renderPageShell(
+        2,
+        <div className="flex flex-col h-full justify-between gap-4">
+          {/* Box 1: Jati Diri */}
+          <div className="flex-1 flex flex-col border border-[#5B3A70] bg-white overflow-hidden">
+            <div
+              className="bg-[#5B3A70] text-white text-center font-raport-oregano py-1"
+              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+            >
+              Jati Diri
+            </div>
+            <div
+              className="flex-1 bg-[#EDE6F2] px-3.5 py-2.5 font-raport-oregano text-[#1E1E1E] overflow-hidden"
+              style={{ fontSize: '11pt', lineHeight: '1.44', letterSpacing: '0.01em' }}
+            >
+              {renderParagraphs(student.jatiDiriDescription)}
+            </div>
+            <div className="px-3 pb-2.5 bg-white border-t border-[#D8C9E3]">
+              <PhotoSlotGrid photos={student.jatiDiriPhotos} />
+            </div>
+          </div>
+
+          {/* Box 2: Literasi & STEAM */}
+          <div className="flex-1 flex flex-col border border-[#23748C] bg-white overflow-hidden">
+            <div
+              className="bg-[#23748C] text-white text-center font-raport-oregano py-1 px-2"
+              style={{ fontSize: '12.6pt', letterSpacing: '0.015em' }}
+            >
+              Dasar-Dasar Literasi, Matematika, Sains, Rekayasa, Teknologi, dan Seni
+            </div>
+            <div
+              className="flex-1 bg-[#DCEFF4] px-3.5 py-2.5 font-raport-oregano text-[#1E1E1E] overflow-hidden"
+              style={{ fontSize: '11pt', lineHeight: '1.44', letterSpacing: '0.01em' }}
+            >
+              {renderParagraphs(student.literasiSainsDescription)}
+            </div>
+            <div className="px-3 pb-2.5 bg-white border-t border-[#BADCE6]">
+              <PhotoSlotGrid photos={student.literasiSainsPhotos} />
+            </div>
+          </div>
+        </div>,
+      )}
+
+      {/* HALAMAN 4: KOKURIKULER + REFLEKSI ORANG TUA/WALI */}
+      {renderPageShell(
+        3,
+        <div className="flex flex-col h-full justify-between gap-4">
+          {/* Kokurikuler */}
+          <div className="flex flex-col border border-[#8E2430] bg-white overflow-hidden">
+            <div
+              className="bg-[#8E2430] text-white text-center font-raport-oregano py-1 px-2"
+              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+            >
+              {student.kokurikulerTitle || 'Kokurikuler'}
+            </div>
+            <div
+              className="bg-[#F6DEE0] px-3.5 py-2.5 font-raport-oregano text-[#1E1E1E]"
+              style={{ fontSize: '11.2pt', lineHeight: '1.46', letterSpacing: '0.01em' }}
+            >
+              {renderParagraphs(student.kokurikulerDescription)}
+            </div>
+            <div className="px-3 pb-3 bg-white border-t border-[#E6BFC3]">
+              <PhotoSlotGrid photos={student.kokurikulerPhotos} />
+            </div>
+          </div>
+
+          {/* Refleksi Orang Tua/Wali */}
+          <div className="flex-1 flex flex-col border border-[#E67E22] bg-[#FCE8D5] overflow-hidden">
+            <div
+              className="bg-[#E67E22] text-white text-center font-raport-oregano py-1"
+              style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+            >
+              Refleksi Orang Tua/Wali
+            </div>
+            <div
+              className="flex-1 flex flex-col divide-y divide-[#F0BE90] font-raport-oregano text-[#1E1E1E]"
+              style={{ fontSize: '11pt', lineHeight: '1.38', letterSpacing: '0.01em' }}
+            >
+              {[
+                { num: '1.', q: student.refleksiOrtu.pertanyaan1, a: student.refleksiOrtu.jawaban1 },
+                { num: '2.', q: student.refleksiOrtu.pertanyaan2, a: student.refleksiOrtu.jawaban2 },
+                { num: '3.', q: student.refleksiOrtu.pertanyaan3, a: student.refleksiOrtu.jawaban3 },
+              ].map((item, idx) => {
+                const lines = item.q.split('\n');
+                return (
+                  <div key={idx} className="flex-1 px-3.5 py-2.5 flex flex-col justify-start">
+                    <div className="flex gap-2">
+                      <span className="shrink-0 font-raport-gosmick font-bold text-[10pt]">
+                        {item.num}
+                      </span>
+                      <div>
+                        <div>{lines[0]}</div>
+                        {lines[1] && <div className="italic text-[#4A3728]">{lines[1]}</div>}
+                      </div>
+                    </div>
+                    {item.a && (
+                      <div className="mt-1.5 pl-5 text-[#1E293B] whitespace-pre-line">{item.a}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>,
+      )}
+
+      {/* HALAMAN 5: INFORMASI PERKEMBANGAN ANAK + KETIDAKHADIRAN + TANDA TANGAN */}
+      {renderPageShell(
+        4,
+        <div className="flex flex-col h-full justify-between">
+          <div>
+            {/* Informasi Mengenai Perkembangan Anak */}
+            <div className="border border-[#4F7932] bg-[#D6E8CE] overflow-hidden">
+              <div
+                className="bg-[#4F7932] text-white text-center font-raport-oregano py-1"
+                style={{ fontSize: '13pt', letterSpacing: '0.015em' }}
+              >
+                Informasi Mengenai Perkembangan Anak
+              </div>
+              <div
+                className="px-3.5 py-3 font-raport-oregano text-[#1E1E1E]"
+                style={{ fontSize: '11.3pt', lineHeight: '1.5', letterSpacing: '0.01em' }}
+              >
+                {renderParagraphs(student.informasiPerkembanganDescription)}
+              </div>
+            </div>
+
+            {/* Ketidakhadiran */}
+            <div
+              className="border border-[#8D877E] bg-white overflow-hidden"
+              style={{ marginTop: '10mm' }}
+            >
+              <div
+                className="bg-[#8D877E] text-white text-center font-raport-oregano py-1"
+                style={{ fontSize: '12.5pt', letterSpacing: '0.015em' }}
+              >
+                Ketidakhadiran
+              </div>
+              <table className="w-full border-collapse text-[#1E1E1E]">
+                <thead>
+                  <tr className="border-b border-[#B8B2A9] bg-[#F5F3F0] font-raport-gosmick">
+                    <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">Sakit</th>
+                    <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">Izin</th>
+                    <th className="w-1/3 text-left px-3 py-1.5 font-bold text-[10pt]">
+                      Tanpa Keterangan
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="font-raport-oregano">
+                  <tr>
+                    <td className="px-3 py-1.5 text-[11pt]">
+                      {student.ketidakhadiran.sakit || '0 Hari'}
+                    </td>
+                    <td className="px-3 py-1.5 text-[11pt]">
+                      {student.ketidakhadiran.izin || '0 Hari'}
+                    </td>
+                    <td className="px-3 py-1.5 text-[11pt]">
+                      {student.ketidakhadiran.tanpaKeterangan || '0 Hari'}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Blok Tanda Tangan */}
+            <div
+              className="px-2 font-raport-oregano text-[#1E1E1E]"
+              style={{
+                marginTop: '14mm',
+                fontSize: '12pt',
+                lineHeight: '1.38',
+              }}
+            >
+              <div className="flex justify-between items-start">
+                <div className="w-[44%]">
+                  <div className="invisible">.</div>
+                  <div>Orang Tua/Wali</div>
+                  <div style={{ height: '20mm' }} />
+                  <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
+                    {student.identity.namaAyah || student.identity.namaIbu || '.........................'}
+                  </div>
+                </div>
+
+                <div className="w-[42%]">
+                  <div>{school.tempatTanggal}</div>
+                  <div>Guru Kelas,</div>
+                  <div style={{ height: '20mm' }} />
+                  <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
+                    {school.namaGuruKelas}
+                  </div>
+                  <div className="font-raport-gosmick text-[9.5pt]">{school.nipGuruKelas || '-'}</div>
+                </div>
+              </div>
+
+              <div className="mt-5 text-center">
+                <div>Mengetahui,</div>
+                <div className="uppercase">
+                  Kepala {school.jenjang.includes('TK') ? 'TK' : school.jenjang} {school.namaSekolah}
+                </div>
+                <div style={{ height: '20mm' }} />
+                <div className="font-raport-gosmick font-bold underline uppercase text-[10.5pt]">
+                  {school.namaKepalaSekolah}
+                </div>
+                <div className="font-raport-gosmick text-[9.5pt]">{school.nipKepalaSekolah || '-'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="h-2" />
+        </div>,
+      )}
+    </div>
+  );
+};

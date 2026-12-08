@@ -1,0 +1,331 @@
+import React from 'react';
+import { Upload, X } from 'lucide-react';
+import {
+  PAPER_DIMENSIONS_MM,
+  type PageSettings,
+  type SchoolProfile,
+} from '../types/raport';
+import { compressImageFile } from '../utils/mediaAndPdf';
+import { DefaultSchoolEmblem } from './RaportDecorations';
+
+interface PaperAndSchoolPanelProps {
+  mode: 'sekolah' | 'kertas';
+  school: SchoolProfile;
+  pageSettings: PageSettings;
+  onSchoolChange: (next: SchoolProfile) => void;
+  onPageSettingsChange: (next: PageSettings) => void;
+}
+
+const INPUT_CLS =
+  'w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-600/30 focus:border-amber-700';
+
+const LABEL_CLS = 'block text-xs font-medium text-slate-700 mb-1';
+
+export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
+  mode,
+  school,
+  pageSettings,
+  onSchoolChange,
+  onPageSettingsChange,
+}) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 512, 0.9);
+      onSchoolChange({ ...school, logoDataUrl: dataUrl });
+    } catch {
+      // Ignore invalid image silently
+    }
+    e.target.value = '';
+  };
+
+  if (mode === 'sekolah') {
+    return (
+      <div className="space-y-4">
+        <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
+          Profil Sekolah & Penandatangan
+        </h3>
+
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-full border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden shrink-0">
+            {school.logoDataUrl ? (
+              <img
+                src={school.logoDataUrl}
+                alt="Logo sekolah"
+                className="w-full h-full object-contain rounded-full"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <DefaultSchoolEmblem schoolName={school.namaSekolah} />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-md text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>Ganti Logo Sekolah</span>
+              <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+            </label>
+            {school.logoDataUrl && (
+              <button
+                type="button"
+                onClick={() => onSchoolChange({ ...school, logoDataUrl: '' })}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Pakai Logo Bawaan</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className={LABEL_CLS}>Jenjang Lembaga</label>
+            <input
+              type="text"
+              className={INPUT_CLS}
+              value={school.jenjang}
+              onChange={(e) => onSchoolChange({ ...school, jenjang: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Nama Sekolah</label>
+            <input
+              type="text"
+              className={INPUT_CLS}
+              value={school.namaSekolah}
+              onChange={(e) => onSchoolChange({ ...school, namaSekolah: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>NPSN</label>
+            <input
+              type="text"
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={school.npsn}
+              onChange={(e) => onSchoolChange({ ...school, npsn: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Alamat Lengkap Sekolah</label>
+            <textarea
+              rows={2}
+              className={INPUT_CLS}
+              value={school.alamat}
+              onChange={(e) => onSchoolChange({ ...school, alamat: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Tempat & Tanggal Raport</label>
+            <input
+              type="text"
+              className={INPUT_CLS}
+              value={school.tempatTanggal}
+              onChange={(e) => onSchoolChange({ ...school, tempatTanggal: e.target.value })}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+            <div>
+              <label className={LABEL_CLS}>Nama Kepala Sekolah</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={school.namaKepalaSekolah}
+                onChange={(e) =>
+                  onSchoolChange({ ...school, namaKepalaSekolah: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>NIP / NUPTK Kepala</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={school.nipKepalaSekolah}
+                onChange={(e) =>
+                  onSchoolChange({ ...school, nipKepalaSekolah: e.target.value })
+                }
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Nama Guru Kelas</label>
+              <input
+                type="text"
+                className={INPUT_CLS}
+                value={school.namaGuruKelas}
+                onChange={(e) => onSchoolChange({ ...school, namaGuruKelas: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>NIP / NUPTK Guru</label>
+              <input
+                type="text"
+                className={`${INPUT_CLS} font-mono-tabular`}
+                value={school.nipGuruKelas}
+                onChange={(e) => onSchoolChange({ ...school, nipGuruKelas: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const updateMargin = (key: keyof PageSettings['margins'], raw: string) => {
+    const num = Math.max(4, Math.min(30, Number(raw) || 0));
+    onPageSettingsChange({
+      ...pageSettings,
+      margins: {
+        ...pageSettings.margins,
+        [key]: num,
+      },
+    });
+  };
+
+  const applyPreset = (val: number) => {
+    onPageSettingsChange({
+      ...pageSettings,
+      margins: { top: val, right: val, bottom: val, left: val },
+    });
+  };
+
+  const dims = PAPER_DIMENSIONS_MM.F4;
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
+          Ukuran Kertas & Tipografi Tetap
+        </h3>
+
+        <div className="p-3 rounded-md border border-amber-700 bg-amber-50/70">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-slate-900">F4 / Folio</span>
+            <span className="text-xs font-mono-tabular text-amber-900">
+              {dims.width} × {dims.height} mm
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 mt-1">
+            Dikunci pada ukuran F4 agar tata letak, tabel, kotak foto, dan jarak antar halaman tetap
+            rapi baik pada file PDF maupun DOCX.
+          </p>
+        </div>
+
+        <div className="p-3 rounded-md border border-slate-200 bg-white space-y-1 text-xs text-slate-600">
+          <div className="font-medium text-slate-800">Font Template Raport</div>
+          <div>
+            Isi & judul kotak: <span className="font-mono-tabular">Oregano-Regular</span> · Subjudul
+            & nama: <span className="font-mono-tabular">GosmickSans</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 className="text-sm font-semibold text-slate-900">Pengaturan Margin (mm)</h3>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyPreset(6)}
+              className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
+            >
+              Rapat 6mm
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset(10)}
+              className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
+            >
+              Standar 10mm
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset(15)}
+              className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded bg-white hover:bg-slate-50 cursor-pointer"
+            >
+              Lebar 15mm
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={LABEL_CLS}>Margin Atas (mm)</label>
+            <input
+              type="number"
+              min={4}
+              max={30}
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={pageSettings.margins.top}
+              onChange={(e) => updateMargin('top', e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Margin Bawah (mm)</label>
+            <input
+              type="number"
+              min={4}
+              max={30}
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={pageSettings.margins.bottom}
+              onChange={(e) => updateMargin('bottom', e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Margin Kiri (mm)</label>
+            <input
+              type="number"
+              min={4}
+              max={30}
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={pageSettings.margins.left}
+              onChange={(e) => updateMargin('left', e.target.value)}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLS}>Margin Kanan (mm)</label>
+            <input
+              type="number"
+              min={4}
+              max={30}
+              className={`${INPUT_CLS} font-mono-tabular`}
+              value={pageSettings.margins.right}
+              onChange={(e) => updateMargin('right', e.target.value)}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3 border-t border-slate-200 pt-4">
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <div className="text-sm font-medium text-slate-900">Ornamen Ilustrasi Halaman</div>
+            <div className="text-xs text-slate-500">
+              Tampilkan motif warna di sudut halaman pada pratinjau & ekspor PDF
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={pageSettings.showDecorations}
+            onChange={(e) =>
+              onPageSettingsChange({ ...pageSettings, showDecorations: e.target.checked })
+            }
+            className="w-4 h-4 accent-amber-700 cursor-pointer"
+          />
+        </label>
+      </section>
+
+      <section className="p-3.5 rounded-md border border-slate-200 bg-slate-50 space-y-2 text-xs text-slate-600">
+        <div className="font-semibold text-slate-800">Ekspor PDF & DOCX</div>
+        <p>
+          File <strong>DOCX</strong> menggunakan ukuran kertas F4, bingkai batas halaman, spasi,
+          serta penamaan font <span className="font-mono-tabular">Oregano</span> dan{' '}
+          <span className="font-mono-tabular">GosmickSans</span> agar tetap identik saat dibuka di
+          Microsoft Word atau LibreOffice.
+        </p>
+      </section>
+    </div>
+  );
+};

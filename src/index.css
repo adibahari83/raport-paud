@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'GosmickSans';
+  src: local('GosmickSans'), local('Gosmick Sans'), url('/fonts/GosmickSans.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Oregano-Local';
+  src: local('Oregano'), local('Oregano-Regular'), url('/fonts/Oregano-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.font-raport-oregano {
+  font-family: 'Oregano-Local', 'Oregano', 'Comic Neue', cursive, sans-serif;
+}
+
+.font-raport-gosmick {
+  font-family: 'GosmickSans', 'Comic Neue', 'Comic Sans MS', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-raport-serif {
+  font-family: 'Times New Roman', 'Source Serif 4', Georgia, serif;
+}
+
+.font-raport-sans {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@media print {
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-container {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+    overflow: visible !important;
+  }
+
+  .raport-page-wrapper {
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .raport-page-wrapper:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
