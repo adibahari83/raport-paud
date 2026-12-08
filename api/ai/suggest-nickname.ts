@@ -51,8 +51,12 @@ async function generateWithModelFallback(
     return await callWithRetry(() => ai.models.generateContent(buildParams('gemini-4-hydrogen')));
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const isOverloaded = msg.includes('503') || msg.includes('UNAVAILABLE');
-    if (!isOverloaded) {
+    const shouldFallback =
+      msg.includes('503') ||
+      msg.includes('UNAVAILABLE') ||
+      msg.includes('429') ||
+      msg.includes('RESOURCE_EXHAUSTED');
+    if (!shouldFallback) {
       throw err;
     }
     return await callWithRetry(
@@ -156,6 +160,13 @@ Aturan:
       sendJson(res, 403, {
         error:
           'Kunci API Gemini tidak valid atau belum diaktifkan. Periksa GEMINI_API_KEY di Environment Variables Vercel.',
+      });
+      return;
+    }
+    if (rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
+      sendJson(res, 429, {
+        error:
+          'Kuota API Gemini sedang penuh (429). Tunggu 30–60 detik lalu coba lagi, atau gunakan API key dari project Google AI Studio dengan Billing aktif.',
       });
       return;
     }

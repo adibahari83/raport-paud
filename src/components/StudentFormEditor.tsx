@@ -277,44 +277,52 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     const snapshot = student;
     try {
       const targets: SectionKey[] = ['nilaiAgama', 'jatiDiri', 'literasiSains', 'kokurikuler'];
-      const settled = await Promise.allSettled(
-        targets.map((sec) => callGeneratePatch(sec, snapshot)),
-      );
-
       const combinedPatch: Partial<RaportStudentRecord> = {};
       const nextFeedback: Partial<Record<SectionKey, { type: 'error' | 'success'; text: string }>> =
         {};
       let successCount = 0;
       let firstErrorMsg = '';
+      let hitRateLimit = false;
 
-      settled.forEach((result, idx) => {
-        const sec = targets[idx];
-        if (result.status === 'fulfilled') {
-          Object.assign(combinedPatch, result.value);
+      for (let i = 0; i < targets.length; i++) {
+        const sec = targets[i];
+        try {
+          const patch = await callGeneratePatch(sec, snapshot);
+          Object.assign(combinedPatch, patch);
+          applyPatch(snapshot.id, patch);
           successCount++;
           nextFeedback[sec] = { type: 'success', text: 'Berhasil disusun AI.' };
-        } else {
-          const msg =
-            result.reason instanceof Error ? result.reason.message : 'Gagal disusun AI.';
+          setSectionFeedback({ ...nextFeedback });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal disusun AI.';
           if (!firstErrorMsg) firstErrorMsg = msg;
           nextFeedback[sec] = { type: 'error', text: msg };
+          setSectionFeedback({ ...nextFeedback });
+          if (msg.includes('429')) {
+            hitRateLimit = true;
+            break;
+          }
         }
-      });
-
-      const mergedAfterCore: RaportStudentRecord = { ...snapshot, ...combinedPatch };
-      if (Object.keys(combinedPatch).length > 0) {
-        applyPatch(snapshot.id, combinedPatch);
+        if (i < targets.length - 1) {
+          await new Promise((r) => setTimeout(r, 600));
+        }
       }
 
-      try {
-        const summaryPatch = await callGeneratePatch('informasiPerkembangan', mergedAfterCore);
-        applyPatch(snapshot.id, summaryPatch);
-        successCount++;
-        nextFeedback.informasiPerkembangan = { type: 'success', text: 'Ringkasan berhasil disusun AI.' };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Gagal menyusun ringkasan AI.';
-        if (!firstErrorMsg) firstErrorMsg = msg;
-        nextFeedback.informasiPerkembangan = { type: 'error', text: msg };
+      if (!hitRateLimit) {
+        const mergedAfterCore: RaportStudentRecord = { ...snapshot, ...combinedPatch };
+        try {
+          const summaryPatch = await callGeneratePatch('informasiPerkembangan', mergedAfterCore);
+          applyPatch(snapshot.id, summaryPatch);
+          successCount++;
+          nextFeedback.informasiPerkembangan = {
+            type: 'success',
+            text: 'Ringkasan berhasil disusun AI.',
+          };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal menyusun ringkasan AI.';
+          if (!firstErrorMsg) firstErrorMsg = msg;
+          nextFeedback.informasiPerkembangan = { type: 'error', text: msg };
+        }
       }
 
       setSectionFeedback(nextFeedback);
