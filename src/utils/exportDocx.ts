@@ -249,7 +249,7 @@ async function buildPhotoStripTable(
       new TableCell({
         width: { size: colW, type: WidthType.DXA },
         borders: NO_BORDERS,
-        margins: { top: 30, bottom: 30, left: 45, right: 45 },
+        margins: { top: 20, bottom: 20, left: 65, right: 65 },
         verticalAlign: VerticalAlign.CENTER,
         children: [
           new Paragraph({
@@ -854,7 +854,7 @@ export async function exportRaportToDocx(
                   columnSpan: 2,
                   shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
                   borders: makeCellBorder('BA9048', 6),
-                  margins: { top: 40, bottom: 55, left: 45, right: 45 },
+                  margins: { top: 65, bottom: 75, left: 55, right: 55 },
                   children: [agamaPhotosTable],
                 }),
               ],
@@ -907,15 +907,8 @@ export async function exportRaportToDocx(
             new TableCell({
               width: { size: contentWidthTwips, type: WidthType.DXA },
               shading: { type: ShadingType.CLEAR, fill: bodyFill, color: 'auto' },
-              borders: photoTable
-                ? {
-                    top: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                    left: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                    right: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                    bottom: NO_BORDER,
-                  }
-                : makeCellBorder(headerColor, 6),
-              margins: { top: 85, bottom: photoTable ? 45 : 100, left: 140, right: 140 },
+              borders: makeCellBorder(headerColor, 6),
+              margins: { top: 85, bottom: photoTable ? 70 : 100, left: 140, right: 140 },
               children: makeParagraphLines(description, bodyFont, isNarrow ? 21 : 22, 295, 70),
             }),
           ],
@@ -927,13 +920,8 @@ export async function exportRaportToDocx(
                   new TableCell({
                     width: { size: contentWidthTwips, type: WidthType.DXA },
                     shading: { type: ShadingType.CLEAR, fill: 'FFFFFF', color: 'auto' },
-                    borders: {
-                      top: NO_BORDER,
-                      left: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                      right: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                      bottom: { style: BorderStyle.SINGLE, size: 6, color: headerColor },
-                    },
-                    margins: { top: 35, bottom: 60, left: 50, right: 50 },
+                    borders: makeCellBorder(headerColor, 6),
+                    margins: { top: 65, bottom: 75, left: 55, right: 55 },
                     children: [photoTable],
                   }),
                 ],

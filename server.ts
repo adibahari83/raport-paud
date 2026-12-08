@@ -147,8 +147,9 @@ app.post('/api/ai/generate-section', async (req: Request, res: Response) => {
     return;
   }
 
-  const nickname = (body.nickname || body.studentName || 'Ananda').trim().slice(0, 60);
-  const fullName = (body.studentName || nickname).trim().slice(0, 100);
+  const manualNickname = (body.nickname || '').trim().slice(0, 60);
+  const fullName = (body.studentName || manualNickname || 'Ananda').trim().slice(0, 100);
+  const nickname = manualNickname || fullName;
   const ageGroup = (body.ageGroup || 'B (5-6 Tahun)').trim().slice(0, 60);
   const briefNotes = (body.briefNotes || '').trim().slice(0, 2000);
   const rawImages = Array.isArray(body.images) ? body.images.slice(0, 4) : [];
@@ -188,10 +189,14 @@ app.post('/api/ai/generate-section', async (req: Request, res: Response) => {
     },
   });
 
+  const nicknameInstruction = manualNickname
+    ? `- Gunakan nama panggilan anak ("${manualNickname}") secara konsisten di awal kalimat dan variasi kata ganti "Ia" agar natural.`
+    : `- Pilih satu nama panggilan singkat yang paling natural (1 kata) dari nama lengkap "${fullName}" lalu gunakan secara konsisten di awal kalimat dan variasi kata ganti "Ia".`;
+
   const systemInstruction = `Anda adalah guru TK/PAUD profesional di Indonesia yang menyusun laporan perkembangan anak (Raport Kurikulum Merdeka Fase Fondasi).
 Gaya bahasa:
 - Gunakan Bahasa Indonesia yang hangat, positif, apresiatif, objektif, dan mudah dipahami orang tua.
-- Gunakan nama panggilan anak ("${nickname}") di awal kalimat dan variasi kata ganti "Ia" agar natural.
+${nicknameInstruction}
 - Amati detail kegiatan nyata dari foto yang dilampirkan (jika ada foto: ekspresi, aktivitas belajar/bermain, alat peraga, interaksi dengan teman/guru, kemandirian) lalu padukan dengan catatan singkat guru.
 - Jangan menulis judul bagian, bullet point, markdown (**bold**), atau komentar pembuka seperti "Berikut adalah deskripsi...". Langsung berikan teks narasi raport yang siap cetak.`;
 
@@ -321,6 +326,79 @@ Format: Tulis 1 paragraf ringkasan menyeluruh (5-6 kalimat, sekitar 75-100 kata)
     res.status(500).json({
       error: `Gagal menghasilkan deskripsi AI: ${rawMsg}`,
     });
+  }
+});
+
+// AI Nickname suggestion endpoint
+app.post('/api/ai/suggest-nickname', async (req: Request, res: Response) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(500).json({
+      error:
+        'GEMINI_API_KEY belum terkonfigurasi di server. Pastikan kunci API tersedia di Secrets AI Studio atau file .env pada VPS.',
+    });
+    return;
+  }
+
+  const fullName = String(req.body?.fullName || '').trim().slice(0, 100);
+  const gender = String(req.body?.gender || '').trim().slice(0, 30);
+  if (!fullName) {
+    res.status(400).json({ error: 'Isi Nama Lengkap Anak terlebih dahulu agar AI dapat menyarankan nama panggilan.' });
+    return;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  try {
+    const response = await callWithRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Berikan 3 saran nama panggilan anak TK/PAUD di Indonesia yang singkat, hangat, sopan, dan umum dipakai sehari-hari dari nama lengkap berikut:
+Nama Lengkap: ${fullName}
+Jenis Kelamin: ${gender || '-'}
+
+Aturan:
+- Masing-masing saran maksimal 1 kata (huruf kapital di awal saja, misal: Azza, Zainab, Zai atau Arka, Raka, Tama).
+- Urutkan dari yang paling natural dan paling sering dipakai untuk anak di Indonesia.`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              suggestions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '3 saran nama panggilan singkat (1 kata per item).',
+              },
+            },
+            required: ['suggestions'],
+          },
+        },
+      }),
+    );
+
+    const parsed = JSON.parse((response.text ?? '{"suggestions":[]}').trim()) as {
+      suggestions?: string[];
+    };
+    const suggestions = Array.isArray(parsed.suggestions)
+      ? parsed.suggestions
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 3)
+      : [];
+    res.json({ suggestions });
+  } catch (err) {
+    console.error('Gemini nickname suggestion error:', err);
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    res.status(500).json({ error: `Gagal menyarankan nama panggilan AI: ${rawMsg}` });
   }
 });
 

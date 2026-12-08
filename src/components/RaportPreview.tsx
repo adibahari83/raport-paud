@@ -23,12 +23,12 @@ const PhotoSlotGrid: React.FC<{
   }
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-3.5">
       {photos.slice(0, 3).map((src, idx) => (
         <div
           key={idx}
-          className="overflow-hidden border border-slate-300 bg-white flex items-center justify-center"
-          style={{ height: '27mm' }}
+          className="overflow-hidden bg-white flex items-center justify-center"
+          style={{ height: '29mm' }}
         >
           <img
             src={src}
@@ -398,7 +398,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
                 {student.nilaiAgamaAspects.map((item, idx) => (
                   <tr
                     key={item.id}
-                    className={`border-b border-[#E7D3AA] ${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
+                    className={`${idx < student.nilaiAgamaAspects.length - 1 ? 'border-b border-[#E7D3AA] ' : ''}${idx % 2 === 1 ? 'bg-[#F6EBD4]/60' : 'bg-[#FCF8EE]'}`}
                   >
                     <td
                       className={`align-middle ${headingFontCls} font-bold px-2.5 py-1 border-r border-[#E7D3AA]`}
@@ -424,7 +424,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
             </table>
 
             {student.nilaiAgamaPhotos.length > 0 && (
-              <div className="px-2 py-1.5 bg-white">
+              <div className="px-3 py-2.5 bg-white border-t border-[#BA9048]">
                 <PhotoSlotGrid photos={student.nilaiAgamaPhotos} />
               </div>
             )}
@@ -455,7 +455,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
               {renderParagraphs(student.jatiDiriDescription)}
             </div>
             {student.jatiDiriPhotos.length > 0 && (
-              <div className="px-2.5 pb-2 pt-1 bg-white">
+              <div className="px-3 py-2.5 bg-white border-t border-[#5B3A70]">
                 <PhotoSlotGrid photos={student.jatiDiriPhotos} />
               </div>
             )}
@@ -480,7 +480,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
               {renderParagraphs(student.literasiSainsDescription)}
             </div>
             {student.literasiSainsPhotos.length > 0 && (
-              <div className="px-2.5 pb-2 pt-1 bg-white">
+              <div className="px-3 py-2.5 bg-white border-t border-[#23748C]">
                 <PhotoSlotGrid photos={student.literasiSainsPhotos} />
               </div>
             )}
@@ -511,7 +511,7 @@ export const RaportPreview: React.FC<RaportPreviewProps> = ({
               {renderParagraphs(student.kokurikulerDescription)}
             </div>
             {student.kokurikulerPhotos.length > 0 && (
-              <div className="px-2.5 pb-2 pt-1 bg-white">
+              <div className="px-3 py-2.5 bg-white border-t border-[#8E2430]">
                 <PhotoSlotGrid photos={student.kokurikulerPhotos} />
               </div>
             )}

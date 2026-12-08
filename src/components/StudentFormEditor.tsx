@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Upload, X } from 'lucide-react';
 import { type RaportStudentRecord } from '../types/raport';
 import { resizeImageToSlot, dataUrlToInlinePart } from '../utils/mediaAndPdf';
@@ -28,8 +28,16 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
   onChange,
 }) => {
   const [loadingSection, setLoadingSection] = useState<SectionKey | 'all' | null>(null);
+  const [loadingNickname, setLoadingNickname] = useState(false);
+  const [nicknameSuggestions, setNicknameSuggestions] = useState<string[]>([]);
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuccessMsg, setAiSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNicknameSuggestions([]);
+    setNicknameError(null);
+  }, [student.id]);
 
   const updateIdentity = (patch: Partial<RaportStudentRecord['identity']>) => {
     onChange({
@@ -57,6 +65,39 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
       setAiError(err instanceof Error ? err.message : 'Gagal memuat pas foto.');
     }
     e.target.value = '';
+  };
+
+  const handleSuggestNickname = async () => {
+    setNicknameError(null);
+    setAiError(null);
+    setLoadingNickname(true);
+    try {
+      const res = await fetch('/api/ai/suggest-nickname', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: student.identity.namaAnak,
+          gender: student.identity.jenisKelamin,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Gagal meminta saran nama panggilan AI.');
+      }
+      const list = Array.isArray(payload.suggestions)
+        ? payload.suggestions.map((s: unknown) => String(s).trim()).filter(Boolean)
+        : [];
+      if (list.length > 0) {
+        setNicknameSuggestions(list);
+        updateIdentity({ namaPanggilan: list[0] });
+      }
+    } catch (err) {
+      setNicknameError(
+        err instanceof Error ? err.message : 'Gagal menyarankan nama panggilan AI.',
+      );
+    } finally {
+      setLoadingNickname(false);
+    }
   };
 
   const callGenerateApi = async (
@@ -239,14 +280,53 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
                 onChange={(e) => updateIdentity({ namaAnak: e.target.value })}
               />
             </div>
-            <div>
-              <label className={LABEL_CLS}>Nama Panggilan (dipakai AI)</label>
-              <input
-                type="text"
-                className={INPUT_CLS}
-                value={student.identity.namaPanggilan}
-                onChange={(e) => updateIdentity({ namaPanggilan: e.target.value })}
-              />
+            <div className="col-span-2 sm:col-span-1">
+              <label className={LABEL_CLS}>Nama Panggilan (Manual / Saran AI)</label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  className={INPUT_CLS}
+                  placeholder="Ketik manual atau klik AI"
+                  value={student.identity.namaPanggilan}
+                  onChange={(e) => updateIdentity({ namaPanggilan: e.target.value })}
+                />
+                <button
+                  type="button"
+                  disabled={loadingNickname || !student.identity.namaAnak.trim()}
+                  onClick={handleSuggestNickname}
+                  title="Sarankan nama panggilan otomatis dari Nama Lengkap menggunakan AI"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 rounded-md disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {loadingNickname ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>AI</span>
+                </button>
+              </div>
+              {nicknameSuggestions.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[11px] text-slate-500">Pilih:</span>
+                  {nicknameSuggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => updateIdentity({ namaPanggilan: s })}
+                      className={`px-2 py-0.5 text-[11px] rounded border cursor-pointer ${
+                        student.identity.namaPanggilan === s
+                          ? 'bg-amber-700 text-white border-amber-700'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {nicknameError && (
+                <p className="mt-1 text-[11px] text-red-600">{nicknameError}</p>
+              )}
             </div>
             <div>
               <label className={LABEL_CLS}>Jenis Kelamin</label>
@@ -522,6 +602,58 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
               untuk menyusun narasi Kurikulum Merdeka secara otomatis.
             </p>
           </div>
+        </div>
+
+        <div className="pt-1 border-t border-amber-200/80 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-slate-800">
+              Nama Panggilan di Raport & AI
+            </label>
+            <span className="text-[11px] text-slate-500">Manual sesuai ortu/anak atau Saran AI</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              className={INPUT_CLS}
+              placeholder="Kosongkan agar AI memilih dari nama lengkap, atau ketik manual..."
+              value={student.identity.namaPanggilan}
+              onChange={(e) => updateIdentity({ namaPanggilan: e.target.value })}
+            />
+            <button
+              type="button"
+              disabled={loadingNickname || !student.identity.namaAnak.trim()}
+              onClick={handleSuggestNickname}
+              title="Sarankan nama panggilan otomatis dari Nama Lengkap menggunakan AI"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 rounded-md disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {loadingNickname ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>Saran AI</span>
+            </button>
+          </div>
+          {nicknameSuggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-slate-500">Opsi AI:</span>
+              {nicknameSuggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => updateIdentity({ namaPanggilan: s })}
+                  className={`px-2 py-0.5 text-[11px] rounded border cursor-pointer ${
+                    student.identity.namaPanggilan === s
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          {nicknameError && <p className="text-[11px] text-red-600">{nicknameError}</p>}
         </div>
         <button
           type="button"
