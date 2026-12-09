@@ -136,7 +136,9 @@ export default function App() {
     authReady,
     authBusy,
     authError,
+    canUseRedirectFallback,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signOutUser,
     clearAuthError,
   } = useFirebaseAuth();
@@ -809,6 +811,36 @@ export default function App() {
         </div>
       </header>
 
+      {/* Global Firebase Auth & Cloud Sync Banner (visible on both mobile & desktop) */}
+      {(authError || cloudSyncError) && (
+        <div className="no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+          <span className="flex-1 min-w-[200px]">{authError || cloudSyncError}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            {authError && canUseRedirectFallback && (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={signInWithGoogleRedirect}
+                className="px-2.5 py-1 text-[11px] font-semibold bg-amber-700 text-white hover:bg-amber-800 rounded cursor-pointer disabled:opacity-60"
+              >
+                Login Mode Redirect
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Tutup pemberitahuan Firebase"
+              onClick={() => {
+                clearAuthError();
+                setCloudSyncError(null);
+              }}
+              className="p-1 text-amber-700 hover:text-amber-950 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile View Switcher */}
       <div className="no-print md:hidden flex border-b border-slate-200 bg-white px-4 py-2 gap-2">
         <button
@@ -996,23 +1028,6 @@ export default function App() {
               </div>
             </div>
           </div>
-
-          {(authError || cloudSyncError) && (
-            <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md flex items-start justify-between gap-2">
-              <span>{authError || cloudSyncError}</span>
-              <button
-                type="button"
-                aria-label="Tutup pemberitahuan Firebase"
-                onClick={() => {
-                  clearAuthError();
-                  setCloudSyncError(null);
-                }}
-                className="text-amber-700 hover:text-amber-950 shrink-0 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
 
           {excelNotice && (
             <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md flex items-start justify-between gap-2">
