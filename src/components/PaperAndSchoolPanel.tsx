@@ -596,9 +596,9 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
 
         <label className="flex items-center justify-between gap-3 cursor-pointer">
           <div>
-            <div className="text-sm font-medium text-slate-900">Ornamen Gambar Sudut</div>
+            <div className="text-sm font-medium text-slate-900">Ornamen Gambar Latar</div>
             <div className="text-xs text-slate-500">
-              Motif ilustrasi warna di sudut halaman pada pratinjau & ekspor PDF
+              Gambar ornamen di lapisan belakang agar tidak menutupi tabel maupun tulisan
             </div>
           </div>
           <input

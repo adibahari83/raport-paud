@@ -50,25 +50,36 @@ export function sanitizeSchool(raw: SchoolProfile): SchoolProfile {
   };
 }
 
+function safeFiniteNumber(val: unknown, fallback: number): number {
+  const num = Number(val);
+  return Number.isFinite(num) ? num : fallback;
+}
+
 export function sanitizePageSettings(raw: PageSettings): PageSettings {
+  const r = (raw || {}) as Partial<PageSettings>;
+  const m = r.margins || DEFAULT_PAGE_SETTINGS.margins;
   return {
     paperSize: 'F4',
     margins: {
-      top: Number(raw.margins?.top ?? DEFAULT_PAGE_SETTINGS.margins.top),
-      right: Number(raw.margins?.right ?? DEFAULT_PAGE_SETTINGS.margins.right),
-      bottom: Number(raw.margins?.bottom ?? DEFAULT_PAGE_SETTINGS.margins.bottom),
-      left: Number(raw.margins?.left ?? DEFAULT_PAGE_SETTINGS.margins.left),
+      top: safeFiniteNumber(m?.top, DEFAULT_PAGE_SETTINGS.margins.top),
+      right: safeFiniteNumber(m?.right, DEFAULT_PAGE_SETTINGS.margins.right),
+      bottom: safeFiniteNumber(m?.bottom, DEFAULT_PAGE_SETTINGS.margins.bottom),
+      left: safeFiniteNumber(m?.left, DEFAULT_PAGE_SETTINGS.margins.left),
     },
-    showBorder: Boolean(raw.showBorder ?? true),
-    showDecorations: Boolean(raw.showDecorations ?? false),
-    fontPreset: raw.fontPreset === 'arial-narrow' ? 'arial-narrow' : 'template',
-    fontSizeDeltaPt: Number(raw.fontSizeDeltaPt ?? DEFAULT_PAGE_SETTINGS.fontSizeDeltaPt ?? 0),
-    lineHeightScale: Number(raw.lineHeightScale ?? DEFAULT_PAGE_SETTINGS.lineHeightScale ?? 1.42),
-    sectionSpacingScale: Number(
-      raw.sectionSpacingScale ?? DEFAULT_PAGE_SETTINGS.sectionSpacingScale ?? 1.0,
+    showBorder: Boolean(r.showBorder ?? true),
+    showDecorations: Boolean(r.showDecorations ?? false),
+    fontPreset: r.fontPreset === 'arial-narrow' ? 'arial-narrow' : 'template',
+    fontSizeDeltaPt: safeFiniteNumber(r.fontSizeDeltaPt, DEFAULT_PAGE_SETTINGS.fontSizeDeltaPt ?? 0),
+    lineHeightScale: safeFiniteNumber(
+      r.lineHeightScale,
+      DEFAULT_PAGE_SETTINGS.lineHeightScale ?? 1.42,
     ),
-    photoHeightMm: Number(raw.photoHeightMm ?? DEFAULT_PAGE_SETTINGS.photoHeightMm ?? 35),
-    photoFitMode: raw.photoFitMode === 'cover' ? 'cover' : 'contain',
+    sectionSpacingScale: safeFiniteNumber(
+      r.sectionSpacingScale,
+      DEFAULT_PAGE_SETTINGS.sectionSpacingScale ?? 1.0,
+    ),
+    photoHeightMm: safeFiniteNumber(r.photoHeightMm, DEFAULT_PAGE_SETTINGS.photoHeightMm ?? 35),
+    photoFitMode: r.photoFitMode === 'cover' ? 'cover' : 'contain',
   };
 }
 
@@ -119,9 +130,15 @@ export function buildSchoolCloudPayload(school: SchoolProfile): SchoolProfile {
 }
 
 export function buildStudentPayload(userId: string, student: RaportStudentRecord) {
-  const safeId = sanitizeStudentId(student.id);
+  const safeId = sanitizeStudentId(student.id || `siswa-${Date.now()}`);
   const prefix = safeId.slice(0, 96);
-  const rawFoto = student.identity.fotoSiswa || '';
+  const identity = (student.identity || {}) as Partial<RaportStudentRecord['identity']>;
+  const healthMeta = (student.healthMeta || {}) as Partial<RaportStudentRecord['healthMeta']>;
+  const refleksiOrtu = (student.refleksiOrtu || {}) as Partial<RaportStudentRecord['refleksiOrtu']>;
+  const ketidakhadiran = (student.ketidakhadiran ||
+    {}) as Partial<RaportStudentRecord['ketidakhadiran']>;
+
+  const rawFoto = typeof identity.fotoSiswa === 'string' ? identity.fotoSiswa : '';
   const cloudFoto =
     rawFoto && (rawFoto.startsWith('data:image/') || rawFoto.startsWith(MEDIA_REF_PREFIX))
       ? makeMediaRef(`${prefix}__pasfoto`)
@@ -132,43 +149,45 @@ export function buildStudentPayload(userId: string, student: RaportStudentRecord
     ownerId: userId,
     clientUpdatedAt: clampStr(student.updatedAt || new Date().toISOString(), 64),
     identity: {
-      namaAnak: clampStr(student.identity.namaAnak, 200),
-      namaPanggilan: clampStr(student.identity.namaPanggilan, 100),
-      nik: clampStr(student.identity.nik, 64),
-      nisn: clampStr(student.identity.nisn, 64),
-      jenisKelamin: clampStr(student.identity.jenisKelamin, 40),
-      tempatTanggalLahir: clampStr(student.identity.tempatTanggalLahir, 150),
-      agama: clampStr(student.identity.agama, 50),
-      anakKe: clampStr(student.identity.anakKe, 50),
-      namaAyah: clampStr(student.identity.namaAyah, 150),
-      namaIbu: clampStr(student.identity.namaIbu, 150),
-      nomorHp: clampStr(student.identity.nomorHp, 64),
-      pekerjaanAyah: clampStr(student.identity.pekerjaanAyah, 120),
-      pekerjaanIbu: clampStr(student.identity.pekerjaanIbu, 120),
-      jalanDesa: clampStr(student.identity.jalanDesa, 200),
-      kecamatan: clampStr(student.identity.kecamatan, 100),
-      kabupatenKota: clampStr(student.identity.kabupatenKota, 100),
-      provinsi: clampStr(student.identity.provinsi, 100),
-      kodePos: clampStr(student.identity.kodePos, 20),
+      namaAnak: clampStr(identity.namaAnak, 200),
+      namaPanggilan: clampStr(identity.namaPanggilan, 100),
+      nik: clampStr(identity.nik, 64),
+      nisn: clampStr(identity.nisn, 64),
+      jenisKelamin: clampStr(identity.jenisKelamin, 40),
+      tempatTanggalLahir: clampStr(identity.tempatTanggalLahir, 150),
+      agama: clampStr(identity.agama, 50),
+      anakKe: clampStr(identity.anakKe, 50),
+      namaAyah: clampStr(identity.namaAyah, 150),
+      namaIbu: clampStr(identity.namaIbu, 150),
+      nomorHp: clampStr(identity.nomorHp, 64),
+      pekerjaanAyah: clampStr(identity.pekerjaanAyah, 120),
+      pekerjaanIbu: clampStr(identity.pekerjaanIbu, 120),
+      jalanDesa: clampStr(identity.jalanDesa, 200),
+      kecamatan: clampStr(identity.kecamatan, 100),
+      kabupatenKota: clampStr(identity.kabupatenKota, 100),
+      provinsi: clampStr(identity.provinsi, 100),
+      kodePos: clampStr(identity.kodePos, 20),
       fotoSiswa: cloudFoto,
     },
     healthMeta: {
-      kelas: clampStr(student.healthMeta.kelas, 100),
-      fase: clampStr(student.healthMeta.fase, 80),
-      tahunAjaran: clampStr(student.healthMeta.tahunAjaran, 40),
-      semester: clampStr(student.healthMeta.semester, 40),
-      tinggiBadan: clampStr(student.healthMeta.tinggiBadan, 80),
-      beratBadan: clampStr(student.healthMeta.beratBadan, 80),
-      mata: clampStr(student.healthMeta.mata, 80),
-      hidung: clampStr(student.healthMeta.hidung, 80),
-      telinga: clampStr(student.healthMeta.telinga, 80),
-      gigi: clampStr(student.healthMeta.gigi, 80),
+      kelas: clampStr(healthMeta.kelas, 100),
+      fase: clampStr(healthMeta.fase, 80),
+      tahunAjaran: clampStr(healthMeta.tahunAjaran, 40),
+      semester: clampStr(healthMeta.semester, 40),
+      tinggiBadan: clampStr(healthMeta.tinggiBadan, 80),
+      beratBadan: clampStr(healthMeta.beratBadan, 80),
+      mata: clampStr(healthMeta.mata, 80),
+      hidung: clampStr(healthMeta.hidung, 80),
+      telinga: clampStr(healthMeta.telinga, 80),
+      gigi: clampStr(healthMeta.gigi, 80),
     },
-    nilaiAgamaAspects: (student.nilaiAgamaAspects || []).slice(0, 10).map((a) => ({
-      id: clampStr(a.id, 64),
-      aspek: clampStr(a.aspek, 200),
-      deskripsi: clampStr(a.deskripsi, 2000),
-    })),
+    nilaiAgamaAspects: (Array.isArray(student.nilaiAgamaAspects) ? student.nilaiAgamaAspects : [])
+      .slice(0, 10)
+      .map((a) => ({
+        id: clampStr(a?.id, 64),
+        aspek: clampStr(a?.aspek, 200),
+        deskripsi: clampStr(a?.deskripsi, 2000),
+      })),
     nilaiAgamaNotes: clampStr(student.nilaiAgamaNotes, 4000),
     nilaiAgamaPhotos: sanitizePhotoListForPayload(student.nilaiAgamaPhotos, prefix, 'agama'),
     jatiDiriDescription: clampStr(student.jatiDiriDescription, 8000),
@@ -186,19 +205,19 @@ export function buildStudentPayload(userId: string, student: RaportStudentRecord
     kokurikulerNotes: clampStr(student.kokurikulerNotes, 4000),
     kokurikulerPhotos: sanitizePhotoListForPayload(student.kokurikulerPhotos, prefix, 'kokur'),
     refleksiOrtu: {
-      pertanyaan1: clampStr(student.refleksiOrtu.pertanyaan1, 500),
-      jawaban1: clampStr(student.refleksiOrtu.jawaban1, 2000),
-      pertanyaan2: clampStr(student.refleksiOrtu.pertanyaan2, 500),
-      jawaban2: clampStr(student.refleksiOrtu.jawaban2, 2000),
-      pertanyaan3: clampStr(student.refleksiOrtu.pertanyaan3, 500),
-      jawaban3: clampStr(student.refleksiOrtu.jawaban3, 2000),
+      pertanyaan1: clampStr(refleksiOrtu.pertanyaan1, 500),
+      jawaban1: clampStr(refleksiOrtu.jawaban1, 2000),
+      pertanyaan2: clampStr(refleksiOrtu.pertanyaan2, 500),
+      jawaban2: clampStr(refleksiOrtu.jawaban2, 2000),
+      pertanyaan3: clampStr(refleksiOrtu.pertanyaan3, 500),
+      jawaban3: clampStr(refleksiOrtu.jawaban3, 2000),
     },
     informasiPerkembanganDescription: clampStr(student.informasiPerkembanganDescription, 8000),
     informasiPerkembanganNotes: clampStr(student.informasiPerkembanganNotes, 4000),
     ketidakhadiran: {
-      sakit: clampStr(student.ketidakhadiran.sakit, 40),
-      izin: clampStr(student.ketidakhadiran.izin, 40),
-      tanpaKeterangan: clampStr(student.ketidakhadiran.tanpaKeterangan, 40),
+      sakit: clampStr(ketidakhadiran.sakit, 40),
+      izin: clampStr(ketidakhadiran.izin, 40),
+      tanpaKeterangan: clampStr(ketidakhadiran.tanpaKeterangan, 40),
     },
   };
 }
@@ -403,15 +422,46 @@ export async function loadCloudWorkspace(userId: string): Promise<{
     const d = docSnap.data();
     cloudStudentIds.add(docSnap.id);
     const rawIdentity = d.identity || {};
+    const rawHealth = d.healthMeta || {};
+    const rawRefleksi = d.refleksiOrtu || {};
+    const rawKetidakhadiran = d.ketidakhadiran || {};
     students.push({
       id: docSnap.id,
       updatedAt:
         typeof d.clientUpdatedAt === 'string' ? d.clientUpdatedAt : new Date().toISOString(),
       identity: {
-        ...rawIdentity,
+        namaAnak: String(rawIdentity.namaAnak || ''),
+        namaPanggilan: String(rawIdentity.namaPanggilan || ''),
+        nik: String(rawIdentity.nik || ''),
+        nisn: String(rawIdentity.nisn || ''),
+        jenisKelamin: String(rawIdentity.jenisKelamin || ''),
+        tempatTanggalLahir: String(rawIdentity.tempatTanggalLahir || ''),
+        agama: String(rawIdentity.agama || ''),
+        anakKe: String(rawIdentity.anakKe || ''),
+        namaAyah: String(rawIdentity.namaAyah || ''),
+        namaIbu: String(rawIdentity.namaIbu || ''),
+        nomorHp: String(rawIdentity.nomorHp || ''),
+        pekerjaanAyah: String(rawIdentity.pekerjaanAyah || ''),
+        pekerjaanIbu: String(rawIdentity.pekerjaanIbu || ''),
+        jalanDesa: String(rawIdentity.jalanDesa || ''),
+        kecamatan: String(rawIdentity.kecamatan || ''),
+        kabupatenKota: String(rawIdentity.kabupatenKota || ''),
+        provinsi: String(rawIdentity.provinsi || ''),
+        kodePos: String(rawIdentity.kodePos || ''),
         fotoSiswa: resolveMediaRef(rawIdentity.fotoSiswa, mediaMap),
       },
-      healthMeta: d.healthMeta,
+      healthMeta: {
+        kelas: String(rawHealth.kelas || ''),
+        fase: String(rawHealth.fase || ''),
+        tahunAjaran: String(rawHealth.tahunAjaran || ''),
+        semester: String(rawHealth.semester || ''),
+        tinggiBadan: String(rawHealth.tinggiBadan || ''),
+        beratBadan: String(rawHealth.beratBadan || ''),
+        mata: String(rawHealth.mata || ''),
+        hidung: String(rawHealth.hidung || ''),
+        telinga: String(rawHealth.telinga || ''),
+        gigi: String(rawHealth.gigi || ''),
+      },
       nilaiAgamaAspects: Array.isArray(d.nilaiAgamaAspects) ? d.nilaiAgamaAspects : [],
       nilaiAgamaNotes: String(d.nilaiAgamaNotes || ''),
       nilaiAgamaPhotos: resolveMediaList(d.nilaiAgamaPhotos, mediaMap),
@@ -425,10 +475,21 @@ export async function loadCloudWorkspace(userId: string): Promise<{
       kokurikulerDescription: String(d.kokurikulerDescription || ''),
       kokurikulerNotes: String(d.kokurikulerNotes || ''),
       kokurikulerPhotos: resolveMediaList(d.kokurikulerPhotos, mediaMap),
-      refleksiOrtu: d.refleksiOrtu,
+      refleksiOrtu: {
+        pertanyaan1: String(rawRefleksi.pertanyaan1 || ''),
+        jawaban1: String(rawRefleksi.jawaban1 || ''),
+        pertanyaan2: String(rawRefleksi.pertanyaan2 || ''),
+        jawaban2: String(rawRefleksi.jawaban2 || ''),
+        pertanyaan3: String(rawRefleksi.pertanyaan3 || ''),
+        jawaban3: String(rawRefleksi.jawaban3 || ''),
+      },
       informasiPerkembanganDescription: String(d.informasiPerkembanganDescription || ''),
       informasiPerkembanganNotes: String(d.informasiPerkembanganNotes || ''),
-      ketidakhadiran: d.ketidakhadiran,
+      ketidakhadiran: {
+        sakit: String(rawKetidakhadiran.sakit || ''),
+        izin: String(rawKetidakhadiran.izin || ''),
+        tanpaKeterangan: String(rawKetidakhadiran.tanpaKeterangan || ''),
+      },
     });
   });
 

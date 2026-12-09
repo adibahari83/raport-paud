@@ -127,6 +127,7 @@ export const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: num
 };
 
 export const DEFAULT_SCHOOL_LOGO_URL = '/assets/aistudio/logo_291f2a35.jpg';
+export const DEFAULT_PAGE_DECORATION_URL = '/assets/aistudio/background_b4d4af88.bmp';
 
 export const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   jenjang: 'TAMAN KANAK-KANAK (TK)',
@@ -150,7 +151,7 @@ export const DEFAULT_PAGE_SETTINGS: PageSettings = {
     left: 34,
   },
   showBorder: true,
-  showDecorations: false,
+  showDecorations: true,
   fontPreset: 'template',
   fontSizeDeltaPt: 0,
   lineHeightScale: 1.42,

@@ -3,6 +3,7 @@ import {
   Cloud,
   Copy,
   Download,
+  ExternalLink,
   FileDown,
   FileSpreadsheet,
   FileText,
@@ -58,17 +59,47 @@ import {
 type ActiveTab = 'identitas' | 'penilaian' | 'sekolah' | 'kertas';
 
 const STORAGE_KEY = 'siraport_paud_workspace_v1';
-const CLEAN_LAYOUT_MIGRATION_KEY = 'siraport_clean_bg_v2';
 const MARGIN_TEMPLATE_MIGRATION_KEY = 'siraport_margin_template_v3';
+const BG_ORNAMENT_UPLOAD_MIGRATION_KEY = 'siraport_bg_ornament_v4';
+
+function formatCloudError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  let detail = raw;
+  let pathInfo = '';
+  try {
+    const parsed = JSON.parse(raw) as { error?: string; path?: string; operationType?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      detail = parsed.error;
+      if (parsed.path) {
+        pathInfo = ` (${parsed.operationType || 'op'}: ${parsed.path})`;
+      }
+    }
+  } catch {
+    // raw is plain string
+  }
+
+  const lower = detail.toLowerCase();
+  if (lower.includes('permission-denied') || lower.includes('insufficient permissions')) {
+    return `Akses Firebase ditolak${pathInfo}. Pastikan akun Google Anda memiliki email terverifikasi atau coba keluar lalu masuk ulang.`;
+  }
+  if (lower.includes('quota exceeded') || lower.includes('resource-exhausted')) {
+    return 'Kuota harian Firebase Firestore penuh. Data tetap tersimpan di perangkat dan kuota direset besok.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return 'Tidak dapat terhubung ke server Firebase Firestore (jaringan/offline). Data tetap tersimpan di perangkat ini.';
+  }
+  if (!detail) return fallback;
+  return `${fallback} [${detail.slice(0, 140)}]`;
+}
 
 function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
-  const alreadyMigratedBg = localStorage.getItem(CLEAN_LAYOUT_MIGRATION_KEY) === '1';
-  if (!alreadyMigratedBg) {
-    localStorage.setItem(CLEAN_LAYOUT_MIGRATION_KEY, '1');
-  }
   const alreadyMigratedMargin = localStorage.getItem(MARGIN_TEMPLATE_MIGRATION_KEY) === '1';
   if (!alreadyMigratedMargin) {
     localStorage.setItem(MARGIN_TEMPLATE_MIGRATION_KEY, '1');
+  }
+  const alreadyMigratedOrnament = localStorage.getItem(BG_ORNAMENT_UPLOAD_MIGRATION_KEY) === '1';
+  if (!alreadyMigratedOrnament) {
+    localStorage.setItem(BG_ORNAMENT_UPLOAD_MIGRATION_KEY, '1');
   }
   return {
     ...state,
@@ -84,7 +115,9 @@ function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
         ? state.pageSettings?.margins || DEFAULT_PAGE_SETTINGS.margins
         : DEFAULT_PAGE_SETTINGS.margins,
       showBorder: state.pageSettings?.showBorder ?? true,
-      showDecorations: alreadyMigratedBg ? Boolean(state.pageSettings?.showDecorations) : false,
+      showDecorations: alreadyMigratedOrnament
+        ? Boolean(state.pageSettings?.showDecorations)
+        : true,
       fontPreset: state.pageSettings?.fontPreset ?? 'template',
       fontSizeDeltaPt: state.pageSettings?.fontSizeDeltaPt ?? DEFAULT_PAGE_SETTINGS.fontSizeDeltaPt,
       lineHeightScale: state.pageSettings?.lineHeightScale ?? DEFAULT_PAGE_SETTINGS.lineHeightScale,
@@ -366,9 +399,10 @@ export default function App() {
       } catch (err) {
         if (!cancelled) {
           setCloudSyncError(
-            err instanceof Error
-              ? 'Gagal memuat data Firebase. Perubahan tetap tersimpan di perangkat ini.'
-              : 'Gagal menyinkronkan data ke Firebase.',
+            formatCloudError(
+              err,
+              'Gagal memuat data Firebase. Perubahan tetap tersimpan di perangkat ini.',
+            ),
           );
         }
       } finally {
@@ -419,9 +453,12 @@ export default function App() {
         try {
           await syncWorkspaceToCloud(uid, workspace);
           setCloudSyncError(null);
-        } catch {
+        } catch (err) {
           setCloudSyncError(
-            'Sinkronisasi cloud tertunda. Pastikan koneksi internet stabil dan coba kembali.',
+            formatCloudError(
+              err,
+              'Sinkronisasi cloud tertunda. Pastikan koneksi internet stabil dan coba kembali.',
+            ),
           );
         }
       }, 900);
@@ -816,6 +853,17 @@ export default function App() {
         <div className="no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
           <span className="flex-1 min-w-[200px]">{authError || cloudSyncError}</span>
           <div className="flex items-center gap-2 shrink-0">
+            {authError && !canUseRedirectFallback && typeof window !== 'undefined' && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-amber-700 text-white hover:bg-amber-800 rounded"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Buka di Tab Baru</span>
+              </a>
+            )}
             {authError && canUseRedirectFallback && (
               <button
                 type="button"

@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'GosmickSans';
-  src: local('GosmickSans'), local('Gosmick Sans'), url('/fonts/GosmickSans.ttf') format('truetype');
+  src: local('GosmickSans'), local('Gosmick Sans');
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -10,7 +10,7 @@
 
 @font-face {
   font-family: 'Oregano-Local';
-  src: local('Oregano'), local('Oregano-Regular'), url('/fonts/Oregano-Regular.ttf') format('truetype');
+  src: local('Oregano'), local('Oregano-Regular');
   font-weight: 400;
   font-style: normal;
   font-display: swap;

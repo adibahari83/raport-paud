@@ -5,9 +5,19 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { FirebaseProvider } from './components/FirebaseProvider.tsx';
 import './index.css';
 
-registerSW({
-  immediate: true,
-});
+if (import.meta.env.PROD) {
+  registerSW({
+    immediate: true,
+  });
+} else if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => {
+      if (reg.active?.scriptURL.includes('dev-sw.js') || reg.installing?.scriptURL.includes('dev-sw.js') || reg.waiting?.scriptURL.includes('dev-sw.js')) {
+        void reg.unregister();
+      }
+    });
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
