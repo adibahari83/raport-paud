@@ -1,5 +1,5 @@
-import React from 'react';
-import { Upload, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Crop, Upload, X } from 'lucide-react';
 import {
   DEFAULT_PAGE_SETTINGS,
   PAPER_DIMENSIONS_MM,
@@ -8,8 +8,9 @@ import {
   type PhotoFitMode,
   type SchoolProfile,
 } from '../types/raport';
-import { resizeImageToSlot } from '../utils/mediaAndPdf';
+import { resizeImagePreserveAspect } from '../utils/mediaAndPdf';
 import { DefaultSchoolEmblem } from './RaportDecorations';
+import { ImageCropModal } from './ImageCropModal';
 
 interface PaperAndSchoolPanelProps {
   mode: 'sekolah' | 'kertas';
@@ -31,12 +32,14 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
   onSchoolChange,
   onPageSettingsChange,
 }) => {
+  const [logoCropSrc, setLogoCropSrc] = useState<string | null>(null);
+
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await resizeImageToSlot(file, 420, 420, 'contain', 0.92);
-      onSchoolChange({ ...school, logoDataUrl: dataUrl });
+      const dataUrl = await resizeImagePreserveAspect(file, 1000, 0.92);
+      setLogoCropSrc(dataUrl);
     } catch {
       // Ignore invalid image silently
     }
@@ -51,7 +54,15 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
         </h3>
 
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden shrink-0">
+          <div
+            onClick={() => {
+              if (school.logoDataUrl) setLogoCropSrc(school.logoDataUrl);
+            }}
+            title={school.logoDataUrl ? 'Klik untuk crop / sesuaikan posisi logo' : undefined}
+            className={`w-16 h-16 rounded-full border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden shrink-0 ${
+              school.logoDataUrl ? 'cursor-pointer hover:border-amber-600' : ''
+            }`}
+          >
             {school.logoDataUrl ? (
               <img
                 src={school.logoDataUrl}
@@ -70,17 +81,50 @@ export const PaperAndSchoolPanel: React.FC<PaperAndSchoolPanelProps> = ({
               <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
             </label>
             {school.logoDataUrl && (
-              <button
-                type="button"
-                onClick={() => onSchoolChange({ ...school, logoDataUrl: '' })}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Pakai Logo Bawaan</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setLogoCropSrc(school.logoDataUrl)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 rounded-md cursor-pointer"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  <span>Crop / Atur Posisi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSchoolChange({ ...school, logoDataUrl: '' })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Pakai Logo Bawaan</span>
+                </button>
+              </>
             )}
           </div>
         </div>
+
+        {logoCropSrc && (
+          <ImageCropModal
+            imageSrc={logoCropSrc}
+            title="Sesuaikan & Crop Logo Sekolah"
+            defaultAspect="1:1"
+            allowAspectSwitch={true}
+            initialFitMode="contain"
+            circleGuide={true}
+            maxOutputChars={320_000}
+            confirmLabel="Simpan Logo"
+            secondaryActionLabel="Pakai Tanpa Crop"
+            onSecondaryAction={() => {
+              onSchoolChange({ ...school, logoDataUrl: logoCropSrc });
+              setLogoCropSrc(null);
+            }}
+            onCancel={() => setLogoCropSrc(null)}
+            onConfirm={(croppedDataUrl) => {
+              onSchoolChange({ ...school, logoDataUrl: croppedDataUrl });
+              setLogoCropSrc(null);
+            }}
+          />
+        )}
 
         <div className="space-y-3">
           <div>

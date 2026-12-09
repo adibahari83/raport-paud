@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Cloud,
   Copy,
   Download,
   FileDown,
   FileSpreadsheet,
   FileText,
   Loader2,
+  LogOut,
   Plus,
   Printer,
   Trash2,
@@ -26,6 +28,25 @@ import {
 import { RaportPreview } from './components/RaportPreview';
 import { StudentFormEditor } from './components/StudentFormEditor';
 import { PaperAndSchoolPanel } from './components/PaperAndSchoolPanel';
+import { useFirebaseAuth } from './components/FirebaseProvider';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import {
+  buildSchoolCloudPayload,
+  buildStudentPayload,
+  deleteCloudStudent,
+  loadCloudWorkspace,
+  type MediaSyncTracker,
+  sanitizePageSettings,
+  sanitizeStudentId,
+  saveCloudStudent,
+  saveCloudWorkspaceMeta,
+  seedInitialCloudWorkspace,
+} from './utils/firestoreSync';
+import {
+  loadLocalWorkspaceFromIdb,
+  saveLocalWorkspaceToIdb,
+} from './utils/localWorkspaceDb';
 import { exportRaportToPdf } from './utils/mediaAndPdf';
 import { exportRaportToDocx } from './utils/exportDocx';
 import {
@@ -51,6 +72,10 @@ function normalizeWorkspace(state: AppWorkspaceState): AppWorkspaceState {
   }
   return {
     ...state,
+    school: {
+      ...DEFAULT_SCHOOL_PROFILE,
+      ...(state.school || {}),
+    },
     pageSettings: {
       ...DEFAULT_PAGE_SETTINGS,
       ...state.pageSettings,
@@ -106,58 +131,305 @@ export default function App() {
   const [excelNotice, setExcelNotice] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
+  const {
+    user,
+    authReady,
+    authBusy,
+    authError,
+    signInWithGoogle,
+    signOutUser,
+    clearAuthError,
+  } = useFirebaseAuth();
+
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const excelImportInputRef = useRef<HTMLInputElement | null>(null);
+  const localHydratedRef = useRef(false);
   const serverHydratedRef = useRef(false);
+  const hasUserMutatedRef = useRef(false);
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+
+  const cloudLoadedForUidRef = useRef<string | null>(null);
+  const cloudWorkspaceExistsRef = useRef(false);
+  const syncedCloudStudentIdsRef = useRef<Set<string>>(new Set());
+  const mediaTrackerRef = useRef<MediaSyncTracker>({
+    syncedIds: new Set<string>(),
+    lastValues: new Map<string, string>(),
+  });
+  const lastMetaHashRef = useRef('');
+  const lastStudentHashesRef = useRef<Map<string, string>>(new Map());
+  const syncInFlightRef = useRef<Promise<void> | null>(null);
 
   const activeStudent =
     workspace.students.find((s) => s.id === workspace.activeStudentId) || workspace.students[0];
 
-  // Hydrate from server store if localStorage had no custom edits yet
+  const computeMetaHash = (ws: AppWorkspaceState) =>
+    JSON.stringify({
+      school: buildSchoolCloudPayload(ws.school),
+      rawLogoLen: (ws.school.logoDataUrl || '').length,
+      rawLogoHead: (ws.school.logoDataUrl || '').slice(0, 64),
+      rawLogoTail: (ws.school.logoDataUrl || '').slice(-64),
+      pageSettings: sanitizePageSettings(ws.pageSettings),
+      activeStudentId: sanitizeStudentId(ws.activeStudentId),
+    });
+
+  const computeStudentHash = (uid: string, student: RaportStudentRecord) =>
+    JSON.stringify({
+      payload: buildStudentPayload(uid, student),
+      fotoSig: `${(student.identity.fotoSiswa || '').length}:${(student.identity.fotoSiswa || '').slice(-48)}`,
+      agamaSig: (student.nilaiAgamaPhotos || []).map((p) => `${p.length}:${p.slice(-32)}`),
+      jatiSig: (student.jatiDiriPhotos || []).map((p) => `${p.length}:${p.slice(-32)}`),
+      literasiSig: (student.literasiSainsPhotos || []).map((p) => `${p.length}:${p.slice(-32)}`),
+      kokurSig: (student.kokurikulerPhotos || []).map((p) => `${p.length}:${p.slice(-32)}`),
+    });
+
+  const syncWorkspaceToCloud = async (uid: string, targetWorkspace: AppWorkspaceState) => {
+    const run = async () => {
+      const nextMetaHash = computeMetaHash(targetWorkspace);
+      if (nextMetaHash !== lastMetaHashRef.current) {
+        await saveCloudWorkspaceMeta(
+          uid,
+          targetWorkspace.school,
+          targetWorkspace.pageSettings,
+          targetWorkspace.activeStudentId,
+          cloudWorkspaceExistsRef.current,
+          mediaTrackerRef.current,
+        );
+        cloudWorkspaceExistsRef.current = true;
+        lastMetaHashRef.current = nextMetaHash;
+      }
+
+      const activeSafeIds = new Set<string>();
+      for (const student of targetWorkspace.students) {
+        const safeId = sanitizeStudentId(student.id);
+        activeSafeIds.add(safeId);
+        const nextStudentHash = computeStudentHash(uid, student);
+        if (lastStudentHashesRef.current.get(safeId) !== nextStudentHash) {
+          const existsInCloud = syncedCloudStudentIdsRef.current.has(safeId);
+          await saveCloudStudent(uid, student, existsInCloud, mediaTrackerRef.current);
+          syncedCloudStudentIdsRef.current.add(safeId);
+          lastStudentHashesRef.current.set(safeId, nextStudentHash);
+        }
+      }
+
+      for (const syncedId of Array.from(syncedCloudStudentIdsRef.current)) {
+        if (!activeSafeIds.has(syncedId)) {
+          await deleteCloudStudent(uid, syncedId, mediaTrackerRef.current);
+          syncedCloudStudentIdsRef.current.delete(syncedId);
+          lastStudentHashesRef.current.delete(syncedId);
+        }
+      }
+    };
+
+    const chained = (syncInFlightRef.current ?? Promise.resolve()).then(run, run);
+    syncInFlightRef.current = chained;
+    try {
+      await chained;
+    } finally {
+      if (syncInFlightRef.current === chained) {
+        syncInFlightRef.current = null;
+      }
+    }
+  };
+
+  // Hydrate from IndexedDB first (supports large photos beyond 5MB localStorage limit),
+  // then fall back to /api/store only when browser has no saved local workspace yet.
   useEffect(() => {
     let active = true;
-    fetch('/api/store')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (!active || !res?.exists || !res?.data) return;
-        const localRaw = localStorage.getItem(STORAGE_KEY);
-        if (!localRaw && Array.isArray(res.data.students) && res.data.students.length > 0) {
-          setWorkspace(normalizeWorkspace(res.data));
+    (async () => {
+      try {
+        const idbWorkspace = await loadLocalWorkspaceFromIdb();
+        if (!active) return;
+
+        if (idbWorkspace && !hasUserMutatedRef.current && !cloudLoadedForUidRef.current) {
+          const normalized = normalizeWorkspace(idbWorkspace);
+          localHydratedRef.current = true;
+          setWorkspace(normalized);
+          serverHydratedRef.current = true;
+          return;
         }
-      })
-      .catch(() => {
+
+        localHydratedRef.current = true;
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        if (!localRaw && !idbWorkspace) {
+          const res = await fetch('/api/store').then((r) => (r.ok ? r.json() : null));
+          if (
+            active &&
+            res?.exists &&
+            res?.data &&
+            Array.isArray(res.data.students) &&
+            res.data.students.length > 0 &&
+            !hasUserMutatedRef.current &&
+            !cloudLoadedForUidRef.current
+          ) {
+            const normalized = normalizeWorkspace(res.data);
+            setWorkspace(normalized);
+            void saveLocalWorkspaceToIdb(normalized);
+          }
+        }
+      } catch {
         // Ignore offline/read-only server store
-      })
-      .finally(() => {
+      } finally {
+        localHydratedRef.current = true;
         serverHydratedRef.current = true;
-      });
+      }
+    })();
     return () => {
       active = false;
     };
   }, []);
 
-  // Persist to localStorage & debounce sync to Express server store
+  // Load or seed Firebase Cloud Firestore workspace when signed in
   useEffect(() => {
+    if (!authReady) return;
+
+    if (!user) {
+      cloudLoadedForUidRef.current = null;
+      cloudWorkspaceExistsRef.current = false;
+      syncedCloudStudentIdsRef.current = new Set();
+      mediaTrackerRef.current = { syncedIds: new Set(), lastValues: new Map() };
+      lastMetaHashRef.current = '';
+      lastStudentHashesRef.current = new Map();
+      setCloudSyncError(null);
+      setCloudLoading(false);
+      return;
+    }
+
+    if (cloudLoadedForUidRef.current === user.uid) return;
+
+    let cancelled = false;
+    setCloudLoading(true);
+    setCloudSyncError(null);
+
+    (async () => {
+      try {
+        // Ensure local IndexedDB finished hydrating before seeding cloud from local state
+        const idbLocal = await loadLocalWorkspaceFromIdb();
+        if (cancelled) return;
+
+        const cloud = await loadCloudWorkspace(user.uid);
+        if (cancelled) return;
+
+        mediaTrackerRef.current = {
+          syncedIds: new Set(cloud.syncedMediaIds),
+          lastValues: new Map(cloud.mediaValues),
+        };
+
+        if (cloud.exists && cloud.workspace) {
+          const normalized = normalizeWorkspace(cloud.workspace);
+          cloudWorkspaceExistsRef.current = true;
+          syncedCloudStudentIdsRef.current = new Set(cloud.cloudStudentIds);
+          lastMetaHashRef.current = computeMetaHash(normalized);
+          const hashes = new Map<string, string>();
+          for (const st of normalized.students) {
+            hashes.set(sanitizeStudentId(st.id), computeStudentHash(user.uid, st));
+          }
+          lastStudentHashesRef.current = hashes;
+          cloudLoadedForUidRef.current = user.uid;
+          localHydratedRef.current = true;
+          setWorkspace(normalized);
+          void saveLocalWorkspaceToIdb(normalized);
+        } else if (cloud.exists) {
+          cloudWorkspaceExistsRef.current = true;
+          syncedCloudStudentIdsRef.current = new Set(cloud.cloudStudentIds);
+          lastMetaHashRef.current = '';
+          lastStudentHashesRef.current = new Map();
+          cloudLoadedForUidRef.current = user.uid;
+        } else {
+          const seedBase =
+            idbLocal && !hasUserMutatedRef.current
+              ? normalizeWorkspace(idbLocal)
+              : workspaceRef.current;
+          const createdIds = await seedInitialCloudWorkspace(
+            user.uid,
+            seedBase,
+            mediaTrackerRef.current,
+          );
+          if (cancelled) return;
+          cloudWorkspaceExistsRef.current = true;
+          syncedCloudStudentIdsRef.current = createdIds;
+          lastMetaHashRef.current = computeMetaHash(seedBase);
+          const hashes = new Map<string, string>();
+          for (const st of seedBase.students) {
+            hashes.set(sanitizeStudentId(st.id), computeStudentHash(user.uid, st));
+          }
+          lastStudentHashesRef.current = hashes;
+          cloudLoadedForUidRef.current = user.uid;
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCloudSyncError(
+            err instanceof Error
+              ? 'Gagal memuat data Firebase. Perubahan tetap tersimpan di perangkat ini.'
+              : 'Gagal menyinkronkan data ke Firebase.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCloudLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
+
+  // Persist to IndexedDB (unlimited photo storage), localStorage mirror, Express store fallback, and debounced diff-sync to Firebase Firestore
+  useEffect(() => {
+    if (!localHydratedRef.current) return;
+
+    void saveLocalWorkspaceToIdb(workspace);
+
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
     } catch {
-      // Ignore quota errors if very large photos added
+      // Remove stale smaller snapshot from localStorage so refresh never loads old image-less data over IndexedDB
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
     }
 
-    if (!serverHydratedRef.current) return;
-    const timer = window.setTimeout(() => {
-      fetch('/api/store', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(workspace),
-      }).catch(() => {
-        // Graceful ignore if server filesystem is ephemeral
-      });
-    }, 800);
+    const storeTimer = serverHydratedRef.current
+      ? window.setTimeout(() => {
+          fetch('/api/store', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(workspace),
+          }).catch(() => {
+            // Graceful ignore if server filesystem is ephemeral
+          });
+        }, 500)
+      : undefined;
 
-    return () => window.clearTimeout(timer);
-  }, [workspace]);
+    let cloudTimer: number | undefined;
+    if (user && cloudLoadedForUidRef.current === user.uid) {
+      const uid = user.uid;
+      cloudTimer = window.setTimeout(async () => {
+        try {
+          await syncWorkspaceToCloud(uid, workspace);
+          setCloudSyncError(null);
+        } catch {
+          setCloudSyncError(
+            'Sinkronisasi cloud tertunda. Pastikan koneksi internet stabil dan coba kembali.',
+          );
+        }
+      }, 900);
+    }
+
+    return () => {
+      if (storeTimer !== undefined) window.clearTimeout(storeTimer);
+      if (cloudTimer !== undefined) window.clearTimeout(cloudTimer);
+    };
+  }, [workspace, user]);
 
   // Dynamic @page F4 size injection for native browser Print-to-PDF
   useEffect(() => {
@@ -172,6 +444,8 @@ export default function App() {
   }, []);
 
   const updateActiveStudent = (updated: RaportStudentRecord) => {
+    hasUserMutatedRef.current = true;
+    localHydratedRef.current = true;
     setWorkspace((prev) => ({
       ...prev,
       students: prev.students.map((s) => (s.id === updated.id ? updated : s)),
@@ -179,6 +453,8 @@ export default function App() {
   };
 
   const patchStudentById = (studentId: string, patch: Partial<RaportStudentRecord>) => {
+    hasUserMutatedRef.current = true;
+    localHydratedRef.current = true;
     setWorkspace((prev) => ({
       ...prev,
       students: prev.students.map((s) =>
@@ -188,6 +464,8 @@ export default function App() {
   };
 
   const handleAddStudent = () => {
+    hasUserMutatedRef.current = true;
+    localHydratedRef.current = true;
     const nextStudent = createEmptyRaportData(workspace.students.length + 1);
     setWorkspace((prev) => ({
       ...prev,
@@ -198,6 +476,8 @@ export default function App() {
   };
 
   const handleDuplicateStudent = () => {
+    hasUserMutatedRef.current = true;
+    localHydratedRef.current = true;
     const clone: RaportStudentRecord = {
       ...JSON.parse(JSON.stringify(activeStudent)),
       id: `siswa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -216,6 +496,8 @@ export default function App() {
 
   const handleDeleteStudent = () => {
     if (workspace.students.length <= 1) return;
+    hasUserMutatedRef.current = true;
+    localHydratedRef.current = true;
     const remaining = workspace.students.filter((s) => s.id !== activeStudent.id);
     setWorkspace((prev) => ({
       ...prev,
@@ -281,20 +563,80 @@ export default function App() {
 
   const handleImportBackupJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    setExportError(null);
+    setExcelNotice(null);
+    setRestoringBackup(true);
+
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onerror = () => {
+      setExportError('Gagal membaca file cadangan JSON.');
+      setRestoringBackup(false);
+    };
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as AppWorkspaceState;
-        if (parsed && Array.isArray(parsed.students) && parsed.students.length > 0 && parsed.school) {
-          setWorkspace(normalizeWorkspace(parsed));
+        if (!parsed || !Array.isArray(parsed.students) || parsed.students.length === 0 || !parsed.school) {
+          setExportError('Format file cadangan JSON tidak valid.');
+          setRestoringBackup(false);
+          return;
+        }
+
+        const restored = normalizeWorkspace(parsed);
+        hasUserMutatedRef.current = true;
+        localHydratedRef.current = true;
+        setWorkspace(restored);
+
+        // Immediately persist to IndexedDB, localStorage (if fits), and server store
+        await saveLocalWorkspaceToIdb(restored);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+        } catch {
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+
+        void fetch('/api/store', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restored),
+          keepalive: true,
+        }).catch(() => {
+          // Ignore ephemeral server errors
+        });
+
+        if (user && cloudLoadedForUidRef.current === user.uid) {
+          try {
+            await syncWorkspaceToCloud(user.uid, restored);
+            setCloudSyncError(null);
+            setExcelNotice(
+              `Cadangan (${restored.students.length} siswa beserta seluruh foto) berhasil dipulihkan dan disimpan ke perangkat & Firebase.`,
+            );
+          } catch {
+            setCloudSyncError(
+              'Data dan foto sudah tersimpan di perangkat ini, namun sinkronisasi ke Firebase tertunda.',
+            );
+            setExcelNotice(
+              `Cadangan (${restored.students.length} siswa & foto) berhasil dipulihkan ke penyimpanan perangkat.`,
+            );
+          }
+        } else {
+          setExcelNotice(
+            `Cadangan (${restored.students.length} siswa beserta seluruh foto) berhasil dipulihkan dan disimpan.`,
+          );
         }
       } catch {
         setExportError('File cadangan JSON tidak valid.');
+      } finally {
+        setRestoringBackup(false);
       }
     };
     reader.readAsText(file);
-    e.target.value = '';
   };
 
   const handleDownloadExcelTemplate = () => {
@@ -337,6 +679,8 @@ export default function App() {
       const firstNewStudent =
         result.addedCount > 0 ? result.students[prevCount] : result.students[0];
 
+      hasUserMutatedRef.current = true;
+      localHydratedRef.current = true;
       setWorkspace((prev) => ({
         ...prev,
         students: result.students,
@@ -404,12 +748,49 @@ export default function App() {
           })}
         </nav>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          {user ? (
+            <button
+              type="button"
+              disabled={authBusy || cloudLoading}
+              onClick={signOutUser}
+              title={`Masuk sebagai ${user.email || user.displayName || 'Pengguna'} — Klik untuk keluar dari sinkronisasi Firebase`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {cloudLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 text-emerald-700" />
+              )}
+              <span className="hidden sm:inline max-w-[110px] truncate">
+                {(user.displayName || user.email || 'Cloud').split(' ')[0]}
+              </span>
+              <LogOut className="w-3 h-3 text-emerald-700" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!authReady || authBusy}
+              onClick={signInWithGoogle}
+              title="Masuk dengan akun Google untuk sinkronisasi Firebase lintas perangkat"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {authBusy ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 text-amber-700" />
+              )}
+              <span className="hidden sm:inline">Masuk Cloud</span>
+            </button>
+          )}
+
+          <PWAInstallButton />
+
           <button
             type="button"
             disabled={exportProgress !== null}
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {exportProgress ? (
               <>
@@ -545,11 +926,16 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
+                  disabled={restoringBackup}
                   onClick={() => importInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                  className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer disabled:opacity-60"
                 >
-                  <Upload className="w-3 h-3" />
-                  <span>Pulihkan</span>
+                  {restoringBackup ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Upload className="w-3 h-3" />
+                  )}
+                  <span>{restoringBackup ? 'Memulihkan...' : 'Pulihkan'}</span>
                 </button>
                 <input
                   ref={importInputRef}
@@ -611,6 +997,23 @@ export default function App() {
             </div>
           </div>
 
+          {(authError || cloudSyncError) && (
+            <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md flex items-start justify-between gap-2">
+              <span>{authError || cloudSyncError}</span>
+              <button
+                type="button"
+                aria-label="Tutup pemberitahuan Firebase"
+                onClick={() => {
+                  clearAuthError();
+                  setCloudSyncError(null);
+                }}
+                className="text-amber-700 hover:text-amber-950 shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {excelNotice && (
             <div className="mx-4 mt-3 px-2.5 py-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md flex items-start justify-between gap-2">
               <span>{excelNotice}</span>
@@ -654,15 +1057,19 @@ export default function App() {
                 mode={activeTab}
                 school={workspace.school}
                 pageSettings={workspace.pageSettings}
-                onSchoolChange={(nextSchool) =>
-                  setWorkspace((prev) => ({ ...prev, school: nextSchool }))
-                }
-                onPageSettingsChange={(nextSettings) =>
+                onSchoolChange={(nextSchool) => {
+                  hasUserMutatedRef.current = true;
+                  localHydratedRef.current = true;
+                  setWorkspace((prev) => ({ ...prev, school: nextSchool }));
+                }}
+                onPageSettingsChange={(nextSettings) => {
+                  hasUserMutatedRef.current = true;
+                  localHydratedRef.current = true;
                   setWorkspace((prev) => ({
                     ...prev,
                     pageSettings: { ...nextSettings, paperSize: 'F4' },
-                  }))
-                }
+                  }));
+                }}
               />
             )}
           </div>
@@ -749,6 +1156,7 @@ export default function App() {
           </div>
         </main>
       </div>
+      <OfflineIndicator />
     </div>
   );
 }

@@ -1,0 +1,410 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isPhotoList(arr) {
+      return arr is list &&
+        arr.size() <= 3 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 450000)) &&
+        (arr.size() < 2 || (arr[1] is string && arr[1].size() <= 450000)) &&
+        (arr.size() < 3 || (arr[2] is string && arr[2].size() <= 450000));
+    }
+
+    function isValidSchool(s) {
+      return s is map &&
+        s.keys().hasAll([
+          'jenjang',
+          'namaSekolah',
+          'npsn',
+          'alamat',
+          'tempatTanggal',
+          'namaKepalaSekolah',
+          'nipKepalaSekolah',
+          'namaGuruKelas',
+          'nipGuruKelas',
+          'logoDataUrl'
+        ]) &&
+        s.keys().hasOnly([
+          'jenjang',
+          'namaSekolah',
+          'npsn',
+          'alamat',
+          'tempatTanggal',
+          'namaKepalaSekolah',
+          'nipKepalaSekolah',
+          'namaGuruKelas',
+          'nipGuruKelas',
+          'logoDataUrl'
+        ]) &&
+        isBoundedString(s.jenjang, 150) &&
+        isBoundedString(s.namaSekolah, 200) &&
+        isBoundedString(s.npsn, 64) &&
+        isBoundedString(s.alamat, 500) &&
+        isBoundedString(s.tempatTanggal, 150) &&
+        isBoundedString(s.namaKepalaSekolah, 150) &&
+        isBoundedString(s.nipKepalaSekolah, 80) &&
+        isBoundedString(s.namaGuruKelas, 150) &&
+        isBoundedString(s.nipGuruKelas, 80) &&
+        isBoundedString(s.logoDataUrl, 350000);
+    }
+
+    function isValidPageSettings(p) {
+      return p is map &&
+        p.keys().hasAll(['paperSize', 'margins', 'showBorder', 'showDecorations', 'fontPreset']) &&
+        p.keys().hasOnly([
+          'paperSize',
+          'margins',
+          'showBorder',
+          'showDecorations',
+          'fontPreset',
+          'fontSizeDeltaPt',
+          'lineHeightScale',
+          'sectionSpacingScale',
+          'photoHeightMm',
+          'photoFitMode'
+        ]) &&
+        p.paperSize == 'F4' &&
+        p.margins is map &&
+        p.margins.keys().hasAll(['top', 'right', 'bottom', 'left']) &&
+        p.margins.keys().hasOnly(['top', 'right', 'bottom', 'left']) &&
+        p.margins.top is number &&
+        p.margins.right is number &&
+        p.margins.bottom is number &&
+        p.margins.left is number &&
+        p.showBorder is bool &&
+        p.showDecorations is bool &&
+        (p.fontPreset == 'template' || p.fontPreset == 'arial-narrow');
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'school',
+          'pageSettings',
+          'activeStudentId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'school',
+          'pageSettings',
+          'activeStudentId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isBoundedString(data.activeStudentId, 128) &&
+        isValidSchool(data.school) &&
+        isValidPageSettings(data.pageSettings) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data, userId, studentId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'clientUpdatedAt',
+          'identity',
+          'healthMeta',
+          'nilaiAgamaAspects',
+          'nilaiAgamaNotes',
+          'nilaiAgamaPhotos',
+          'jatiDiriDescription',
+          'jatiDiriNotes',
+          'jatiDiriPhotos',
+          'literasiSainsDescription',
+          'literasiSainsNotes',
+          'literasiSainsPhotos',
+          'kokurikulerTitle',
+          'kokurikulerDescription',
+          'kokurikulerNotes',
+          'kokurikulerPhotos',
+          'refleksiOrtu',
+          'informasiPerkembanganDescription',
+          'informasiPerkembanganNotes',
+          'ketidakhadiran',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'clientUpdatedAt',
+          'identity',
+          'healthMeta',
+          'nilaiAgamaAspects',
+          'nilaiAgamaNotes',
+          'nilaiAgamaPhotos',
+          'jatiDiriDescription',
+          'jatiDiriNotes',
+          'jatiDiriPhotos',
+          'literasiSainsDescription',
+          'literasiSainsNotes',
+          'literasiSainsPhotos',
+          'kokurikulerTitle',
+          'kokurikulerDescription',
+          'kokurikulerNotes',
+          'kokurikulerPhotos',
+          'refleksiOrtu',
+          'informasiPerkembanganDescription',
+          'informasiPerkembanganNotes',
+          'ketidakhadiran',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == studentId &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isBoundedString(data.clientUpdatedAt, 64) &&
+        data.identity is map &&
+        data.identity.keys().hasAll(['namaAnak', 'fotoSiswa']) &&
+        data.identity.keys().hasOnly([
+          'namaAnak',
+          'namaPanggilan',
+          'nik',
+          'nisn',
+          'jenisKelamin',
+          'tempatTanggalLahir',
+          'agama',
+          'anakKe',
+          'namaAyah',
+          'namaIbu',
+          'nomorHp',
+          'pekerjaanAyah',
+          'pekerjaanIbu',
+          'jalanDesa',
+          'kecamatan',
+          'kabupatenKota',
+          'provinsi',
+          'kodePos',
+          'fotoSiswa'
+        ]) &&
+        isBoundedString(data.identity.namaAnak, 200) &&
+        isBoundedString(data.identity.fotoSiswa, 350000) &&
+        data.healthMeta is map &&
+        data.healthMeta.keys().hasOnly([
+          'kelas',
+          'fase',
+          'tahunAjaran',
+          'semester',
+          'tinggiBadan',
+          'beratBadan',
+          'mata',
+          'hidung',
+          'telinga',
+          'gigi'
+        ]) &&
+        data.nilaiAgamaAspects is list &&
+        data.nilaiAgamaAspects.size() <= 10 &&
+        (data.nilaiAgamaAspects.size() == 0 || data.nilaiAgamaAspects[0] is map) &&
+        isBoundedString(data.nilaiAgamaNotes, 4000) &&
+        isPhotoList(data.nilaiAgamaPhotos) &&
+        isBoundedString(data.jatiDiriDescription, 8000) &&
+        isBoundedString(data.jatiDiriNotes, 4000) &&
+        isPhotoList(data.jatiDiriPhotos) &&
+        isBoundedString(data.literasiSainsDescription, 8000) &&
+        isBoundedString(data.literasiSainsNotes, 4000) &&
+        isPhotoList(data.literasiSainsPhotos) &&
+        isBoundedString(data.kokurikulerTitle, 300) &&
+        isBoundedString(data.kokurikulerDescription, 8000) &&
+        isBoundedString(data.kokurikulerNotes, 4000) &&
+        isPhotoList(data.kokurikulerPhotos) &&
+        data.refleksiOrtu is map &&
+        data.refleksiOrtu.keys().hasOnly([
+          'pertanyaan1',
+          'jawaban1',
+          'pertanyaan2',
+          'jawaban2',
+          'pertanyaan3',
+          'jawaban3'
+        ]) &&
+        isBoundedString(data.informasiPerkembanganDescription, 8000) &&
+        isBoundedString(data.informasiPerkembanganNotes, 4000) &&
+        data.ketidakhadiran is map &&
+        data.ketidakhadiran.keys().hasOnly(['sakit', 'izin', 'tanpaKeterangan']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedia(data, userId, mediaId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'studentId',
+          'dataUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'studentId',
+          'dataUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == mediaId &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isBoundedString(data.studentId, 128) &&
+        isBoundedString(data.dataUrl, 750000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 3. Collection Rules: /workspaces/{userId}
+    match /workspaces/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidWorkspace(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidWorkspace(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'school',
+          'pageSettings',
+          'activeStudentId',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+
+      // 4. Master Gate Subcollection: /workspaces/{userId}/students/{studentId}
+      match /students/{studentId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          request.auth.uid == userId;
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          existing().ownerId == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          request.auth.uid == userId &&
+          isValidStudent(incoming(), userId, studentId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          request.auth.uid == userId &&
+          isValidStudent(incoming(), userId, studentId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientUpdatedAt',
+            'identity',
+            'healthMeta',
+            'nilaiAgamaAspects',
+            'nilaiAgamaNotes',
+            'nilaiAgamaPhotos',
+            'jatiDiriDescription',
+            'jatiDiriNotes',
+            'jatiDiriPhotos',
+            'literasiSainsDescription',
+            'literasiSainsNotes',
+            'literasiSainsPhotos',
+            'kokurikulerTitle',
+            'kokurikulerDescription',
+            'kokurikulerNotes',
+            'kokurikulerPhotos',
+            'refleksiOrtu',
+            'informasiPerkembanganDescription',
+            'informasiPerkembanganNotes',
+            'ketidakhadiran',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+      }
+
+      // 5. Master Gate Subcollection: /workspaces/{userId}/media/{mediaId}
+      match /media/{mediaId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(mediaId) &&
+          request.auth.uid == userId;
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          existing().ownerId == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(mediaId) &&
+          request.auth.uid == userId &&
+          isValidMedia(incoming(), userId, mediaId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(mediaId) &&
+          request.auth.uid == userId &&
+          isValidMedia(incoming(), userId, mediaId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentId',
+            'dataUrl',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(mediaId) &&
+          request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/workspaces/$(userId));
+      }
+    }
+  }
+}

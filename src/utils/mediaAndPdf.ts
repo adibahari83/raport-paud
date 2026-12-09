@@ -168,6 +168,64 @@ export function prepareDataUrlForAi(dataUrl: string): Promise<{ mimeType: string
 }
 
 /**
+ * Compacts any data:image/* URL so it stays below maxChars (e.g. for Firestore doc limits)
+ * without slicing or corrupting the base64 payload.
+ */
+export function compactDataUrlIfNeeded(
+  dataUrl: string,
+  maxChars = 360_000,
+  maxDim = 960,
+): Promise<string> {
+  if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length <= maxChars) {
+    return Promise.resolve(dataUrl);
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve(dataUrl);
+    img.onload = () => {
+      const srcW = Math.max(1, img.naturalWidth || img.width);
+      const srcH = Math.max(1, img.naturalHeight || img.height);
+
+      const dimCandidates = [maxDim, 800, 640, 480];
+      const qualities = [0.84, 0.76, 0.68, 0.58];
+
+      let best = dataUrl;
+      for (const dim of dimCandidates) {
+        const scale = Math.min(1, dim / Math.max(srcW, srcH));
+        const outW = Math.max(1, Math.round(srcW * scale));
+        const outH = Math.max(1, Math.round(srcH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(best);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, outW, outH);
+
+        for (const q of qualities) {
+          const candidate = canvas.toDataURL('image/jpeg', q);
+          best = candidate;
+          if (candidate.length <= maxChars) {
+            resolve(candidate);
+            return;
+          }
+        }
+      }
+
+      resolve(best);
+    };
+    img.src = dataUrl;
+  });
+}
+
+/**
  * Automatically exports all Raport page DOM nodes into a crisp multi-page PDF
  * with exact F4 (215x330mm) or A4 (210x297mm) dimensions.
  */

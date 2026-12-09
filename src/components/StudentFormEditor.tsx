@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Sparkles, Upload, X } from 'lucide-react';
+import { Crop, Loader2, Sparkles, Upload, X } from 'lucide-react';
 import { type RaportStudentRecord } from '../types/raport';
-import { resizeImageToSlot, prepareDataUrlForAi } from '../utils/mediaAndPdf';
+import { resizeImagePreserveAspect, prepareDataUrlForAi } from '../utils/mediaAndPdf';
 import { PhotoUploader } from './PhotoUploader';
+import { ImageCropModal } from './ImageCropModal';
 
 type SectionKey =
   | 'nilaiAgama'
@@ -38,6 +39,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
   const [sectionFeedback, setSectionFeedback] = useState<
     Partial<Record<SectionKey, { type: 'error' | 'success'; text: string }>>
   >({});
+  const [pasFotoCropSrc, setPasFotoCropSrc] = useState<string | null>(null);
 
   useEffect(() => {
     setNicknameSuggestions([]);
@@ -45,6 +47,7 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     setAiError(null);
     setAiSuccessMsg(null);
     setSectionFeedback({});
+    setPasFotoCropSrc(null);
   }, [student.id]);
 
   const updateIdentity = (patch: Partial<RaportStudentRecord['identity']>) => {
@@ -67,8 +70,8 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await resizeImageToSlot(file, 480, 640, 'cover', 0.9);
-      updateIdentity({ fotoSiswa: dataUrl });
+      const dataUrl = await resizeImagePreserveAspect(file, 1200, 0.92);
+      setPasFotoCropSrc(dataUrl);
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Gagal memuat pas foto.');
     }
@@ -350,7 +353,21 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
           </h3>
 
           <div className="flex items-center gap-4">
-            <div className="w-16 h-20 border border-slate-300 rounded bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+            <div
+              onClick={() => {
+                if (student.identity.fotoSiswa) {
+                  setPasFotoCropSrc(student.identity.fotoSiswa);
+                }
+              }}
+              title={
+                student.identity.fotoSiswa
+                  ? 'Klik untuk crop, zoom, atau geser posisi pas foto'
+                  : undefined
+              }
+              className={`w-16 h-20 border border-slate-300 rounded bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 ${
+                student.identity.fotoSiswa ? 'cursor-pointer hover:border-amber-600' : ''
+              }`}
+            >
               {student.identity.fotoSiswa ? (
                 <img
                   src={student.identity.fotoSiswa}
@@ -374,17 +391,44 @@ export const StudentFormEditor: React.FC<StudentFormEditorProps> = ({
                 />
               </label>
               {student.identity.fotoSiswa && (
-                <button
-                  type="button"
-                  onClick={() => updateIdentity({ fotoSiswa: '' })}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Hapus</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPasFotoCropSrc(student.identity.fotoSiswa)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100 rounded-md cursor-pointer"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>Crop / Atur Posisi</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateIdentity({ fotoSiswa: '' })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
+
+          {pasFotoCropSrc && (
+            <ImageCropModal
+              imageSrc={pasFotoCropSrc}
+              title="Sesuaikan & Crop Pas Foto (3×4)"
+              defaultAspect="3:4"
+              allowAspectSwitch={false}
+              initialFitMode="cover"
+              maxOutputChars={320_000}
+              confirmLabel="Simpan Pas Foto"
+              onCancel={() => setPasFotoCropSrc(null)}
+              onConfirm={(croppedDataUrl) => {
+                updateIdentity({ fotoSiswa: croppedDataUrl });
+                setPasFotoCropSrc(null);
+              }}
+            />
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">

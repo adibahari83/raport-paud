@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Profil sekolah dan pengaturan tata letak raport milik seorang guru atau admin sekolah.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pengguna Firebase Auth pemilik workspace."
+        },
+        "activeStudentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID siswa yang sedang aktif dibuka di editor."
+        },
+        "school": {
+          "type": "object",
+          "description": "Profil lembaga TK/PAUD dan penandatangan raport."
+        },
+        "pageSettings": {
+          "type": "object",
+          "description": "Pengaturan ukuran kertas F4, margin, font, spasi, dan lampiran foto."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat workspace pertama kali dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat workspace terakhir diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "school",
+        "pageSettings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentRaport": {
+      "title": "StudentRaport",
+      "description": "Data identitas, kesehatan, capaian pembelajaran, foto kegiatan, refleksi orang tua, dan ketidakhadiran satu peserta didik.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik dokumen siswa."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik workspace induk."
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp pembaruan terakhir di sisi aplikasi."
+        },
+        "identity": {
+          "type": "object",
+          "description": "Identitas peserta didik dan orang tua/wali."
+        },
+        "healthMeta": {
+          "type": "object",
+          "description": "Data kelas, semester, tinggi/berat badan, dan kesehatan fisik."
+        },
+        "nilaiAgamaAspects": {
+          "type": "array",
+          "description": "Daftar aspek dan deskripsi Nilai Agama dan Budi Pekerti (maksimal 10 item)."
+        },
+        "nilaiAgamaNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "nilaiAgamaPhotos": {
+          "type": "array",
+          "description": "Maksimal 3 foto kegiatan Nilai Agama."
+        },
+        "jatiDiriDescription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "jatiDiriNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "jatiDiriPhotos": {
+          "type": "array",
+          "description": "Maksimal 3 foto kegiatan Jati Diri."
+        },
+        "literasiSainsDescription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "literasiSainsNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "literasiSainsPhotos": {
+          "type": "array",
+          "description": "Maksimal 3 foto kegiatan Literasi & STEAM."
+        },
+        "kokurikulerTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "kokurikulerDescription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "kokurikulerNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "kokurikulerPhotos": {
+          "type": "array",
+          "description": "Maksimal 3 foto kegiatan Kokurikuler."
+        },
+        "refleksiOrtu": {
+          "type": "object",
+          "description": "Pertanyaan dan jawaban refleksi orang tua/wali."
+        },
+        "informasiPerkembanganDescription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "informasiPerkembanganNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "ketidakhadiran": {
+          "type": "object",
+          "description": "Rekap ketidakhadiran sakit, izin, dan tanpa keterangan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "identity",
+        "healthMeta",
+        "nilaiAgamaAspects",
+        "refleksiOrtu",
+        "ketidakhadiran",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMedia": {
+      "title": "WorkspaceMedia",
+      "description": "Lampiran gambar (logo sekolah, pas foto siswa, dan foto kegiatan) yang disimpan terpisah agar dokumen siswa tidak melewati batas 1 MiB Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 750000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "studentId",
+        "dataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Workspace"
+      },
+      "description": "Dokumen profil sekolah dan pengaturan halaman raport milik masing-masing pengguna."
+    },
+    "/workspaces/{userId}/students/{studentId}": {
+      "schema": {
+        "$ref": "#/entities/StudentRaport"
+      },
+      "description": "Subkoleksi data raport peserta didik milik pengguna pada workspace tersebut."
+    },
+    "/workspaces/{userId}/media/{mediaId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceMedia"
+      },
+      "description": "Subkoleksi aset gambar milik pengguna (logo, pas foto, foto kegiatan)."
+    }
+  }
+}

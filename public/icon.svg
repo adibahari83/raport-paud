@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#BC5A03" />
+      <stop offset="100%" stop-color="#136E39" />
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- Open book base -->
+  <path
+    d="M84 374h344c10 0 18 8 18 18s-8 18-18 18H298c-12 0-22 14-42 14s-30-14-42-14H84c-10 0-18-8-18-18s8-18 18-18z"
+    fill="#FFFFFF"
+  />
+  <!-- Left page -->
+  <path
+    d="M96 184c48 0 110 12 148 40v144c-38-24-96-34-148-34-10 0-18-8-18-18V202c0-10 8-18 18-18z"
+    fill="#FFFFFF"
+  />
+  <!-- Right page -->
+  <path
+    d="M416 184c-48 0-110 12-148 40v144c38-24 96-34 148-34 10 0 18-8 18-18V202c0-10-8-18-18-18z"
+    fill="#FFFFFF"
+  />
+  <!-- Golden ribbon -->
+  <path d="M326 176l48-10v130l-24-22-24 22V176z" fill="url(#ribbon)" />
+  <!-- Green sprout -->
+  <path
+    d="M256 364V218c0-26 12-48 34-62"
+    fill="none"
+    stroke="#4ADE80"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+  <path
+    d="M256 176c0-42 40-66 84-66 0 42-34 74-84 66z"
+    fill="#4ADE80"
+  />
+  <path
+    d="M252 192c-34 6-62-16-62-48 34-2 58 18 62 48z"
+    fill="#86EFAC"
+  />
+  <!-- Golden star -->
+  <path
+    d="M244 88l6 14 14 6-14 6-6 14-6-14-14-6 14-6z"
+    fill="#FACC15"
+  />
+</svg>
